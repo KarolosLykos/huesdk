@@ -284,7 +284,7 @@ See [API_STATUS.md](API_STATUS.md) for the full per-resource,
 per-operation breakdown. Not yet implemented:
 
 - Most other resource types — `scene`, `grouped_light`, grouped sensor
-  variants, and the rest of CLIP v2's ~31 remaining resource types
+  variants, and the rest of CLIP v2's ~35 remaining resource types
 - The Hue Entertainment streaming API
 - `bridge`'s `PUT` endpoint — deliberately skipped; see
   [API_STATUS.md](API_STATUS.md#implemented) for why
