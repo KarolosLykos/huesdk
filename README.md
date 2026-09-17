@@ -9,10 +9,11 @@ A Go client library for the [Philips Hue API v2](https://developers.meethue.com/
 It currently covers locating a bridge, registering an application via the
 link-button flow, reading bridge and light information, updating lights
 (on/off, brightness, color), full CRUD on zones, rooms, and scenes,
-reading/updating/deleting devices, and reading/updating the core sensor
-types (motion, temperature, light level, contact, button). Most other
-resource types (groups of sensors, and the rest of CLIP v2) aren't
-implemented yet — see [Roadmap](#roadmap--non-goals) and
+reading/updating/deleting devices, reading/updating the core sensor types
+(motion, temperature, light level, contact, button), and controlling a
+whole room or zone at once via grouped lights. Most other resource types
+(groups of sensors, and the rest of CLIP v2) aren't implemented yet — see
+[Roadmap](#roadmap--non-goals) and
 [API_STATUS.md](API_STATUS.md) for a full breakdown of what's implemented
 and tested.
 
@@ -243,6 +244,25 @@ _, err = client.RecallScene(ctx, ref.RID, huesdk.SceneRecall{Action: "active"})
 _, err = client.DeleteScene(ctx, ref.RID)
 ```
 
+## Managing Grouped Lights
+
+Every room and zone exposes a `grouped_light` service (listed in its
+`Services` field) that controls all of its lights as one — turn a whole
+room on/off or dim it in a single request instead of looping over
+individual lights:
+
+```go
+for _, svc := range room.Services {
+	if svc.RType != "grouped_light" {
+		continue
+	}
+	_, err := client.UpdateGroupedLight(ctx, svc.RID, huesdk.GroupedLightUpdate{
+		On:      &huesdk.OnState{On: true},
+		Dimming: &huesdk.Dimming{Brightness: 100},
+	})
+}
+```
+
 ## Reading Sensors
 
 The Hue Motion Sensor exposes `motion`, `temperature`, and `light_level`
@@ -305,12 +325,12 @@ the specific "please press the link button" error.
 ## Roadmap / Non-Goals
 
 This library currently supports `bridge`, `light`, `zone`, `room`,
-`device`, `motion`, `temperature`, `light_level`, `contact`, `button`, and
-`scene`. See [API_STATUS.md](API_STATUS.md) for the full per-resource,
-per-operation breakdown. Not yet implemented:
+`device`, `motion`, `temperature`, `light_level`, `contact`, `button`,
+`scene`, and `grouped_light`. See [API_STATUS.md](API_STATUS.md) for the
+full per-resource, per-operation breakdown. Not yet implemented:
 
-- Most other resource types — `smart_scene`, `grouped_light`, grouped
-  sensor variants, and the rest of CLIP v2's ~34 remaining resource types
+- Most other resource types — `smart_scene`, grouped sensor variants, and
+  the rest of CLIP v2's ~33 remaining resource types
 - The Hue Entertainment streaming API
 - `bridge`'s `PUT` endpoint — deliberately skipped; see
   [API_STATUS.md](API_STATUS.md#implemented) for why
