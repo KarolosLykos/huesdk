@@ -10,10 +10,11 @@ It currently covers locating a bridge, registering an application via the
 link-button flow, reading bridge and light information, updating lights
 (on/off, brightness, color), full CRUD on zones, rooms, scenes, and
 smart scenes (recurring weekly schedules), reading/updating/deleting
-devices, reading/updating the core sensor types (motion, temperature,
-light level, contact, button), and controlling a whole room or zone at
-once via grouped lights. Most other resource types (groups of sensors,
-and the rest of CLIP v2) aren't implemented yet — see
+devices, reading/updating a broad range of sensors (motion, temperature,
+light level, contact, button, tamper, bell button, rotary dial, camera
+motion, and their grouped/aggregate variants), and controlling a whole
+room or zone at once via grouped lights. Most other resource types (the
+rest of CLIP v2) aren't implemented yet — see
 [Roadmap](#roadmap--non-goals) and
 [API_STATUS.md](API_STATUS.md) for a full breakdown of what's implemented
 and tested.
@@ -294,9 +295,10 @@ for _, svc := range room.Services {
 ## Reading Sensors
 
 The Hue Motion Sensor exposes `motion`, `temperature`, and `light_level`
-as separate services on one physical device; contact sensors and buttons
-are their own resource types. All of these are read-only in practice
-(their only mutable field toggles whether the sensor is active):
+as separate services on one physical device; contact sensors, buttons,
+bell buttons, rotary dials, camera motion (Hue Secure), and tamper
+reports are their own resource types. Most of these are read-only in
+practice — their only mutable field toggles whether the sensor is active:
 
 ```go
 motionSensors, err := client.GetMotionSensors(ctx)
@@ -304,12 +306,29 @@ temperatureSensors, err := client.GetTemperatureSensors(ctx)
 lightLevelSensors, err := client.GetLightLevelSensors(ctx)
 contactSensors, err := client.GetContactSensors(ctx)
 buttons, err := client.GetButtons(ctx)
+bellButtons, err := client.GetBellButtons(ctx)
+rotaries, err := client.GetRelativeRotaries(ctx)
+tampers, err := client.GetTampers(ctx)
+cameraMotionSensors, err := client.GetCameraMotions(ctx)
 
 // Disable a sensor without removing it.
 disabled := false
 _, err = client.UpdateTemperatureSensor(ctx, temperatureSensors[0].ID, huesdk.EnabledUpdate{
 	Enabled: &disabled,
 })
+```
+
+`bell_button`, `relative_rotary`, and `tamper` have no mutable state at
+all (their PUT body accepts no real fields), so only Get/List are
+implemented for them.
+
+A `service_group` aggregates several same-type sensors (e.g. multiple
+motion sensors in one area) into a `grouped_motion` or
+`grouped_light_level` service, reporting and toggling them together:
+
+```go
+groupedMotion, err := client.GetGroupedMotions(ctx)
+groupedLightLevels, err := client.GetGroupedLightLevels(ctx)
 ```
 
 ## Security
@@ -354,15 +373,20 @@ the specific "please press the link button" error.
 
 This library currently supports `bridge`, `light`, `zone`, `room`,
 `device`, `motion`, `temperature`, `light_level`, `contact`, `button`,
-`scene`, `grouped_light`, `bridge_home`, `service_group`, and
-`smart_scene`. See [API_STATUS.md](API_STATUS.md) for the full
-per-resource, per-operation breakdown. Not yet implemented:
+`scene`, `grouped_light`, `bridge_home`, `service_group`, `smart_scene`,
+`tamper`, `bell_button`, `relative_rotary`, `grouped_motion`,
+`grouped_light_level`, and `camera_motion`. See
+[API_STATUS.md](API_STATUS.md) for the full per-resource, per-operation
+breakdown. Not yet implemented:
 
-- Most other resource types — grouped sensor variants and the rest of
-  CLIP v2's ~30 remaining resource types
+- Most other resource types — device/network connectivity (Zigbee,
+  Wi-Fi, Matter, HomeKit), Hue Secure area-motion resources, automation
+  (`behavior_script`, `behavior_instance`), and the rest of CLIP v2's
+  ~24 remaining resource types
 - The Hue Entertainment streaming API
-- `bridge`'s `PUT` endpoint — deliberately skipped; see
-  [API_STATUS.md](API_STATUS.md#implemented) for why
+- `bridge`'s, `tamper`'s, `bell_button`'s, and `relative_rotary`'s `PUT`
+  endpoints — deliberately skipped, their bodies accept no real mutable
+  fields; see [API_STATUS.md](API_STATUS.md#implemented) for why
 
 ## Testing
 

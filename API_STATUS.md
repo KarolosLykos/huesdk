@@ -19,9 +19,9 @@ to build this doc; see [Sourcing](#sourcing) below for what changed._
 |---|---|
 | Bridge discovery methods | 3 / 3 (100%) — mDNS, cloud, manual IP |
 | Authentication | Link-button flow implemented (100%) |
-| CLIP v2 resource types with any support | 15 / 45 (~33%) — `bridge`, `light`, `zone`, `room`, `device`, `motion`, `temperature`, `light_level`, `contact`, `button`, `scene`, `grouped_light`, `bridge_home`, `service_group`, `smart_scene` |
-| Unit test coverage (core package, `go test -cover`) | 89.8% of statements |
-| Unit tests | 137 |
+| CLIP v2 resource types with any support | 21 / 45 (~47%) — `bridge`, `light`, `zone`, `room`, `device`, `motion`, `temperature`, `light_level`, `contact`, `button`, `scene`, `grouped_light`, `bridge_home`, `service_group`, `smart_scene`, `tamper`, `bell_button`, `relative_rotary`, `grouped_motion`, `grouped_light_level`, `camera_motion` |
+| Unit test coverage (core package, `go test -cover`) | 87.7% of statements |
+| Unit tests | 158 |
 | Integration tests (require a real bridge, `-tags=integration`) | 5 |
 
 ### Operation coverage (List / Get / Create / Update / Delete)
@@ -32,21 +32,23 @@ below) on every resource that supports mutation. Counts are per the full
 
 | Operation | Supported by the Hue API | Implemented in huesdk |
 |---|---|---|
-| List (`GET` collection) | 45 / 45 (100%) | 15 / 45 (~33%) |
-| Get (`GET` by ID) | 45 / 45 (100%) | 15 / 45 (~33%) |
+| List (`GET` collection) | 45 / 45 (100%) | 21 / 45 (~47%) |
+| Get (`GET` by ID) | 45 / 45 (100%) | 21 / 45 (~47%) |
 | Create (`POST`) | 9 / 45 (20%) — `behavior_instance`, `behavior_script_formula`, `entertainment_configuration`, `geofence_client`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 5 / 9 (~56%) — `zone`, `room`, `scene`, `service_group`, `smart_scene` |
-| Update (`PUT`) | 41 / 45 (~91%) — all except `bridge_home`, `behavior_script`, `behavior_script_formula`, `matter_fabric` | 13 / 41 (~32%) — `light`, `zone`, `room`, `device`, `motion`, `temperature`, `light_level`, `contact`, `button`, `scene`, `grouped_light`, `service_group`, `smart_scene` |
+| Update (`PUT`) | 41 / 45 (~91%) — all except `bridge_home`, `behavior_script`, `behavior_script_formula`, `matter_fabric` | 16 / 41 (~39%) — `light`, `zone`, `room`, `device`, `motion`, `temperature`, `light_level`, `contact`, `button`, `scene`, `grouped_light`, `service_group`, `smart_scene`, `grouped_motion`, `grouped_light_level`, `camera_motion` |
 | Delete (`DELETE`) | 12 / 45 (~27%) — `behavior_instance`, `behavior_script_formula`, `device`, `entertainment_configuration`, `geofence_client`, `matter_fabric`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 6 / 12 (50%) — `zone`, `room`, `device`, `scene`, `service_group`, `smart_scene` |
-| **Total operations** | **152** | **54 (~35.5%)** |
+| **Total operations** | **152** | **69 (~45.4%)** |
 
 That 152 is every (resource, verb) pair the real API exposes, e.g. `light`
 contributes List+Get+Update (3) but not Create/Delete since individual
 lights are physical devices you can't create or delete over the API. Of
-the fifteen resources huesdk has started, it covers 54 / 55 (~98.2%) of
-*their* available operations — every one of them is fully covered except
-`bridge`, where only Update is missing (deliberately — see below). The low
-headline number (54/152) reflects that 30 resource types haven't been
-started at all, not that the started ones are shallow. See [Roadmap](README.md#roadmap--non-goals).
+the twenty-one resources huesdk has started, it covers 69 / 73 (~94.5%)
+of *their* available operations — the gaps are `bridge`, `tamper`,
+`bell_button`, and `relative_rotary`, each missing only Update
+(deliberately — their PUT bodies accept no real mutable fields; see
+below). The low headline number (69/152) reflects that 24 resource types
+haven't been started at all, not that the started ones are shallow. See
+[Roadmap](README.md#roadmap--non-goals).
 
 `light`'s collection endpoint (`PUT /clip/v2/resource/light`, no ID) is
 the one resource with a genuine bulk-update capability — a single request
@@ -88,6 +90,12 @@ uniform across all 45 resources).
 | `bridge_home` | ✅ `GetBridgeHomes` | ✅ `GetBridgeHome` | — | — | — | ✅ `bridge_home_test.go` | — (not yet exercised in `integration_test.go`) |
 | `service_group` | ✅ `GetServiceGroups` | ✅ `GetServiceGroup` | ✅ `CreateServiceGroup` | ✅ `UpdateServiceGroup` | ✅ `DeleteServiceGroup` | ✅ `service_group_test.go` | — (not yet exercised in `integration_test.go`) |
 | `smart_scene` | ✅ `GetSmartScenes` | ✅ `GetSmartScene` | ✅ `CreateSmartScene` | ✅ `UpdateSmartScene`, `RecallSmartScene` (activates/deactivates the schedule) | ✅ `DeleteSmartScene` | ✅ `smart_scene_test.go` | — (not yet exercised in `integration_test.go`) |
+| `tamper` | ✅ `GetTampers` | ✅ `GetTamper` | — | deliberately skipped[^content-free-put] | — | ✅ `tamper_test.go` | — (not yet exercised in `integration_test.go`) |
+| `bell_button` | ✅ `GetBellButtons` | ✅ `GetBellButton` | — | deliberately skipped[^content-free-put] | — | ✅ `bell_button_test.go` | — (not yet exercised in `integration_test.go`) |
+| `relative_rotary` | ✅ `GetRelativeRotaries` | ✅ `GetRelativeRotary` | — | deliberately skipped[^content-free-put] | — | ✅ `relative_rotary_test.go` | — (not yet exercised in `integration_test.go`) |
+| `grouped_motion` | ✅ `GetGroupedMotions` | ✅ `GetGroupedMotion` | — | ✅ `UpdateGroupedMotion` (enabled) | — | ✅ `grouped_motion_test.go` | — (not yet exercised in `integration_test.go`) |
+| `grouped_light_level` | ✅ `GetGroupedLightLevels` | ✅ `GetGroupedLightLevel` | — | ✅ `UpdateGroupedLightLevel` (enabled) | — | ✅ `grouped_light_level_test.go` | — (not yet exercised in `integration_test.go`) |
+| `camera_motion` | ✅ `GetCameraMotions` | ✅ `GetCameraMotion` | — | ✅ `UpdateCameraMotion` (enabled, sensitivity) | — | ✅ `camera_motion_test.go` | — (not yet exercised in `integration_test.go`) |
 
 `—` means the Hue API itself doesn't expose that operation for the
 resource (e.g. you can't `POST` a new physical light or bridge into
@@ -101,6 +109,11 @@ doesn't yet.
     so it's intentionally not implemented rather than shipped as a
     misleading no-op.
 
+[^content-free-put]: Same situation as `bridge` ([^bridge-put]): the
+    official reference shows this resource's item PUT body accepting
+    only an `id`/`type` re-assertion, no real mutable fields, so no
+    Update method is implemented.
+
 [^light-bulk-put]: Confirmed live against the official reference: `light`
     is the only resource in the entire API whose collection endpoint
     (`/clip/v2/resource/light`, no ID) accepts `PUT` in addition to `GET`,
@@ -112,7 +125,7 @@ doesn't yet.
 
 ### Full operation matrix
 
-The other 30 CLIP v2 resource types, grouped by area. None have any Go
+The other 24 CLIP v2 resource types, grouped by area. None have any Go
 type, method, or test coverage yet. `✓` = supported by the Hue API, not
 yet implemented; `—` = not supported by the Hue API for that resource.
 The "Core lighting & grouping" category from earlier revisions of this
@@ -123,12 +136,6 @@ doc is now fully implemented and folded into the table above.
 | Resource | List | Get | Create | Update | Delete |
 |---|---|---|---|---|---|
 | `motion_area_configuration` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `grouped_motion` | ✓ | ✓ | — | ✓ | — |
-| `grouped_light_level` | ✓ | ✓ | — | ✓ | — |
-| `bell_button` | ✓ | ✓ | — | ✓ | — |
-| `relative_rotary` | ✓ | ✓ | — | ✓ | — |
-| `tamper` | ✓ | ✓ | — | ✓ | — |
-| `camera_motion` | ✓ | ✓ | — | ✓ | — |
 | `motion_area_candidate` | ✓ | ✓ | — | ✓ | — |
 | `security_area_motion` | ✓ | ✓ | — | ✓ | — |
 | `convenience_area_motion` | ✓ | ✓ | — | ✓ | — |
