@@ -34,7 +34,7 @@ func TestGetZones_Success(t *testing.T) {
 		ID:       "zone-1",
 		Children: []ResourceRef{{RID: "light-1", RType: "light"}},
 		Services: []ResourceRef{{RID: "grouped-light-1", RType: "grouped_light"}},
-		Metadata: GroupMetadata{Name: "TV Zone", Archetype: "tv"},
+		Metadata: Metadata{Name: "TV Zone", Archetype: "tv"},
 		Type:     "zone",
 	}
 	if !zoneEqual(zones[0], want) {
@@ -100,7 +100,7 @@ func TestCreateZone_Success(t *testing.T) {
 
 	ref, err := c.CreateZone(context.Background(), ZoneCreate{
 		Children: []ResourceRef{{RID: "light-1", RType: "light"}},
-		Metadata: GroupMetadata{Name: "TV Zone", Archetype: "tv"},
+		Metadata: Metadata{Name: "TV Zone", Archetype: "tv"},
 	})
 	if err != nil {
 		t.Fatalf("CreateZone() error = %v", err)
@@ -121,7 +121,7 @@ func TestCreateZone_BridgeErrorEnvelope(t *testing.T) {
 		w.Write([]byte(`{"errors":[{"description":"invalid children"}],"data":[]}`))
 	})
 
-	_, err := c.CreateZone(context.Background(), ZoneCreate{Metadata: GroupMetadata{Name: "x"}})
+	_, err := c.CreateZone(context.Background(), ZoneCreate{Metadata: Metadata{Name: "x"}})
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) {
 		t.Fatalf("CreateZone() error = %v, want *APIError", err)
@@ -138,7 +138,7 @@ func TestUpdateZone_Success(t *testing.T) {
 
 	name := "Renamed Zone"
 	ref, err := c.UpdateZone(context.Background(), "zone-1", ZoneUpdate{
-		Metadata: &GroupMetadata{Name: name},
+		Metadata: &Metadata{Name: name},
 	})
 	if err != nil {
 		t.Fatalf("UpdateZone() error = %v", err)

@@ -6,9 +6,9 @@ import (
 	"net/http"
 )
 
-// GroupMetadata is the shared name/archetype configuration for CLIP v2
-// group resources such as zone and room.
-type GroupMetadata struct {
+// Metadata is the shared name/archetype configuration used by several
+// CLIP v2 resources (e.g. light, device, room, zone).
+type Metadata struct {
 	Name      string `json:"name"`
 	Archetype string `json:"archetype,omitempty"`
 }
@@ -24,21 +24,21 @@ type Zone struct {
 	// Services references the resources (e.g. a grouped_light) that
 	// aggregate control and state across this zone's children.
 	Services []ResourceRef `json:"services,omitempty"`
-	Metadata GroupMetadata `json:"metadata"`
+	Metadata Metadata      `json:"metadata"`
 	Type     string        `json:"type,omitempty"`
 }
 
 // ZoneCreate specifies a new zone to create via CreateZone.
 type ZoneCreate struct {
 	Children []ResourceRef `json:"children"`
-	Metadata GroupMetadata `json:"metadata"`
+	Metadata Metadata      `json:"metadata"`
 }
 
 // ZoneUpdate specifies changes to apply to a zone via UpdateZone. Only
 // non-nil/non-empty fields are sent to the bridge.
 type ZoneUpdate struct {
-	Children []ResourceRef  `json:"children,omitempty"`
-	Metadata *GroupMetadata `json:"metadata,omitempty"`
+	Children []ResourceRef `json:"children,omitempty"`
+	Metadata *Metadata     `json:"metadata,omitempty"`
 }
 
 // GetZones returns all zones on the bridge.

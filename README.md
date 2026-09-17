@@ -8,10 +8,11 @@ A Go client library for the [Philips Hue API v2](https://developers.meethue.com/
 
 It currently covers locating a bridge, registering an application via the
 link-button flow, reading bridge and light information, updating lights
-(on/off, brightness, color), and full CRUD on zones. Most other resource
-types (rooms, scenes, devices, sensors, etc.) aren't implemented yet — see
-[Roadmap](#roadmap--non-goals) and [API_STATUS.md](API_STATUS.md) for a
-full breakdown of what's implemented and tested.
+(on/off, brightness, color), full CRUD on zones, and reading/updating/
+deleting devices. Most other resource types (rooms, scenes, sensors, etc.)
+aren't implemented yet — see [Roadmap](#roadmap--non-goals) and
+[API_STATUS.md](API_STATUS.md) for a full breakdown of what's implemented
+and tested.
 
 ## Install
 
@@ -164,14 +165,32 @@ zone, err := client.GetZone(ctx, zones[0].ID)
 
 ref, err := client.CreateZone(ctx, huesdk.ZoneCreate{
 	Children: []huesdk.ResourceRef{{RID: light.ID, RType: "light"}},
-	Metadata: huesdk.GroupMetadata{Name: "TV Zone", Archetype: "tv"},
+	Metadata: huesdk.Metadata{Name: "TV Zone", Archetype: "tv"},
 })
 
 _, err = client.UpdateZone(ctx, ref.RID, huesdk.ZoneUpdate{
-	Metadata: &huesdk.GroupMetadata{Name: "Media Room"},
+	Metadata: &huesdk.Metadata{Name: "Media Room"},
 })
 
 _, err = client.DeleteZone(ctx, ref.RID)
+```
+
+## Managing Devices
+
+Devices are physical hardware (a bulb, the bridge itself, a sensor); a
+device exposes one or more services (e.g. a `light` service) via its
+`Services` field:
+
+```go
+devices, err := client.GetDevices(ctx)
+device, err := client.GetDevice(ctx, devices[0].ID)
+
+_, err = client.UpdateDevice(ctx, device.ID, huesdk.DeviceUpdate{
+	Metadata: &huesdk.DeviceMetadataUpdate{Name: "New Name"},
+})
+
+// Deregisters the device from the bridge; does not factory-reset it.
+_, err = client.DeleteDevice(ctx, device.ID)
 ```
 
 ## Security
@@ -214,13 +233,13 @@ the specific "please press the link button" error.
 
 ## Roadmap / Non-Goals
 
-This library currently supports `bridge`, `light`, and `zone`. See
-[API_STATUS.md](API_STATUS.md) for the full per-resource, per-operation
-breakdown. Not yet implemented:
+This library currently supports `bridge`, `light`, `zone`, and `device`.
+See [API_STATUS.md](API_STATUS.md) for the full per-resource,
+per-operation breakdown. Not yet implemented:
 
-- Most other resource types — `room`, `scene`, `device`, sensors
-  (`motion`, `temperature`, `button`, etc.), and the rest of CLIP v2's ~40
-  resource types
+- Most other resource types — `room`, `scene`, sensors (`motion`,
+  `temperature`, `button`, etc.), and the rest of CLIP v2's ~40 resource
+  types
 - The Hue Entertainment streaming API
 - `bridge`'s `PUT` endpoint — deliberately skipped; see
   [API_STATUS.md](API_STATUS.md#implemented) for why
