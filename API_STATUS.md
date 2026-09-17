@@ -19,9 +19,9 @@ to build this doc; see [Sourcing](#sourcing) below for what changed._
 |---|---|
 | Bridge discovery methods | 3 / 3 (100%) — mDNS, cloud, manual IP |
 | Authentication | Link-button flow implemented (100%) |
-| CLIP v2 resource types with any support | 32 / 45 (~71%) — see the [Implemented](#implemented) table below for the full list |
-| Unit test coverage (core package, `go test -cover`) | 86.7% of statements |
-| Unit tests | 200 |
+| CLIP v2 resource types with any support | 39 / 45 (~87%) — see the [Implemented](#implemented) table below for the full list |
+| Unit test coverage (core package, `go test -cover`) | 86.1% of statements |
+| Unit tests | 232 |
 | Integration tests (require a real bridge, `-tags=integration`) | 5 |
 
 ### Operation coverage (List / Get / Create / Update / Delete)
@@ -32,22 +32,22 @@ below) on every resource that supports mutation. Counts are per the full
 
 | Operation | Supported by the Hue API | Implemented in huesdk |
 |---|---|---|
-| List (`GET` collection) | 45 / 45 (100%) | 32 / 45 (~71%) |
-| Get (`GET` by ID) | 45 / 45 (100%) | 32 / 45 (~71%) |
-| Create (`POST`) | 9 / 45 (20%) — `behavior_instance`, `behavior_script_formula`, `entertainment_configuration`, `geofence_client`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 6 / 9 (~67%) — `zone`, `room`, `scene`, `service_group`, `smart_scene`, `geofence_client` |
-| Update (`PUT`) | 41 / 45 (~91%) — all except `bridge_home`, `behavior_script`, `behavior_script_formula`, `matter_fabric` | 22 / 41 (~54%) — see the Implemented table below |
-| Delete (`DELETE`) | 12 / 45 (~27%) — `behavior_instance`, `behavior_script_formula`, `device`, `entertainment_configuration`, `geofence_client`, `matter_fabric`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 7 / 12 (~58%) — `zone`, `room`, `device`, `scene`, `service_group`, `smart_scene`, `geofence_client` |
-| **Total operations** | **152** | **99 (~65.1%)** |
+| List (`GET` collection) | 45 / 45 (100%) | 39 / 45 (~87%) |
+| Get (`GET` by ID) | 45 / 45 (100%) | 39 / 45 (~87%) |
+| Create (`POST`) | 9 / 45 (20%) — `behavior_instance`, `behavior_script_formula`, `entertainment_configuration`, `geofence_client`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 8 / 9 (~89%) — all except `entertainment_configuration` and `motion_area_configuration` (deferred, see [Roadmap](README.md#roadmap--non-goals)) |
+| Update (`PUT`) | 41 / 45 (~91%) — all except `bridge_home`, `behavior_script`, `behavior_script_formula`, `matter_fabric` | 26 / 41 (~63%) — see the Implemented table below |
+| Delete (`DELETE`) | 12 / 45 (~27%) — `behavior_instance`, `behavior_script_formula`, `device`, `entertainment_configuration`, `geofence_client`, `matter_fabric`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 10 / 12 (~83%) — all except `entertainment_configuration` and `motion_area_configuration` |
+| **Total operations** | **152** | **122 (~80.3%)** |
 
 That 152 is every (resource, verb) pair the real API exposes, e.g. `light`
 contributes List+Get+Update (3) but not Create/Delete since individual
 lights are physical devices you can't create or delete over the API. Of
-the thirty-two resources huesdk has started, it covers 99 / 108 (~91.7%)
+the thirty-nine resources huesdk has started, it covers 122 / 131 (~93.1%)
 of *their* available operations — the gaps are `bridge`, `tamper`,
 `bell_button`, `relative_rotary`, `device_power`, `zgp_connectivity`,
 `wifi_connectivity`, `device_software_update`, and `clip`, each missing
 only Update (deliberately — their PUT bodies accept no real mutable
-fields; see below). The low headline number (99/152) reflects that 13
+fields; see below). The low headline number (122/152) reflects that 6
 resource types haven't been started at all, not that the started ones
 are shallow. See [Roadmap](README.md#roadmap--non-goals).
 
@@ -108,6 +108,13 @@ uniform across all 45 resources).
 | `switch_input_configuration` | ✅ `GetSwitchInputConfigurations` | ✅ `GetSwitchInputConfiguration` | — | ✅ `UpdateSwitchInputConfiguration` (switch mode) | — | ✅ `switch_input_configuration_test.go` | — (not yet exercised in `integration_test.go`) |
 | `power_output_configuration` | ✅ `GetPowerOutputConfigurations` | ✅ `GetPowerOutputConfiguration` | — | ✅ `UpdatePowerOutputConfiguration` (output mode) | — | ✅ `power_output_configuration_test.go` | — (not yet exercised in `integration_test.go`) |
 | `geofence_client` | ✅ `GetGeofenceClients` | ✅ `GetGeofenceClient` | ✅ `CreateGeofenceClient` | ✅ `UpdateGeofenceClient` | ✅ `DeleteGeofenceClient` | ✅ `geofence_client_test.go` | — (not yet exercised in `integration_test.go`) |
+| `homekit` | ✅ `GetHomekits` | ✅ `GetHomekit` | — | ✅ `ResetHomekit` | — | ✅ `homekit_test.go` | — (not yet exercised in `integration_test.go`) |
+| `matter` | ✅ `GetMatters` | ✅ `GetMatter` | — | ✅ `ResetMatter` | — | ✅ `matter_test.go` | — (not yet exercised in `integration_test.go`) |
+| `matter_fabric` | ✅ `GetMatterFabrics` | ✅ `GetMatterFabric` | — | — | ✅ `DeleteMatterFabric` | ✅ `matter_fabric_test.go` | — (not yet exercised in `integration_test.go`) |
+| `speaker` | ✅ `GetSpeakers` | ✅ `GetSpeaker` | — | ✅ `UpdateSpeaker` (alarm, chime, alert, mute) | — | ✅ `speaker_test.go` | — (not yet exercised in `integration_test.go`) |
+| `behavior_script` | ✅ `GetBehaviorScripts` | ✅ `GetBehaviorScript` | — | — | — | ✅ `behavior_script_test.go` | — (not yet exercised in `integration_test.go`) |
+| `behavior_script_formula` | ✅ `GetBehaviorScriptFormulas` | ✅ `GetBehaviorScriptFormula` | ✅ `CreateBehaviorScriptFormula`[^formula-restricted] | — | ✅ `DeleteBehaviorScriptFormula` | ✅ `behavior_script_formula_test.go` | — (not yet exercised in `integration_test.go`) |
+| `behavior_instance` | ✅ `GetBehaviorInstances` | ✅ `GetBehaviorInstance` | ✅ `CreateBehaviorInstance` | ✅ `UpdateBehaviorInstance` | ✅ `DeleteBehaviorInstance` | ✅ `behavior_instance_test.go` | — (not yet exercised in `integration_test.go`) |
 
 `—` means the Hue API itself doesn't expose that operation for the
 resource (e.g. you can't `POST` a new physical light or bridge into
@@ -126,6 +133,11 @@ doesn't yet.
     only an `id`/`type` re-assertion, no real mutable fields, so no
     Update method is implemented.
 
+[^formula-restricted]: Per the official reference's own description:
+    "Formula creation is currently restricted." `CreateBehaviorScriptFormula`
+    is implemented to match the documented spec, but expect it to return
+    an error unless your application key has been granted access.
+
 [^light-bulk-put]: Confirmed live against the official reference: `light`
     is the only resource in the entire API whose collection endpoint
     (`/clip/v2/resource/light`, no ID) accepts `PUT` in addition to `GET`,
@@ -137,13 +149,22 @@ doesn't yet.
 
 ### Full operation matrix
 
-The other 13 CLIP v2 resource types, grouped by area. None have any Go
-type, method, or test coverage yet. `✓` = supported by the Hue API, not
-yet implemented; `—` = not supported by the Hue API for that resource.
-The "Core lighting & grouping" category from earlier revisions of this
-doc is now fully implemented and folded into the table above.
+The other 6 CLIP v2 resource types. None have any Go type, method, or
+test coverage yet. `✓` = supported by the Hue API, not yet implemented;
+`—` = not supported by the Hue API for that resource. The "Core lighting
+& grouping" and "Device & network management" categories from earlier
+revisions of this doc are now fully implemented and folded into the
+table above.
 
-**Sensors & input**
+**Sensors & input (Hue Secure area-motion) — deferred**
+
+`motion_area_configuration`, `motion_area_candidate`,
+`security_area_motion`, and `convenience_area_motion` define polygon-based
+detection zones for Hue Secure cameras. Their request/response schemas
+reference opaque, deeply-nested geometry types (`MotionAreaCapability`,
+`MotionAreaCharacteristic`) that aren't practical to model accurately
+without a live Hue Secure camera to verify against, so these are
+deferred rather than guessed at.
 
 | Resource | List | Get | Create | Update | Delete |
 |---|---|---|---|---|---|
@@ -152,22 +173,20 @@ doc is now fully implemented and folded into the table above.
 | `security_area_motion` | ✓ | ✓ | — | ✓ | — |
 | `convenience_area_motion` | ✓ | ✓ | — | ✓ | — |
 
-All "Device & network management" resources are now implemented and
-folded into the Implemented table above.
+**Entertainment streaming — deferred**
 
-**Integrations & automation**
+`entertainment` (per-light streaming capability) and
+`entertainment_configuration` (streaming session/channel setup) are
+CLIP v2 resources, but their value is inseparable from the Hue
+Entertainment API's real-time DTLS/UDP streaming protocol, which this
+SDK doesn't implement (see [Roadmap](README.md#roadmap--non-goals)).
+Managing the resource metadata without the ability to actually stream to
+it would be of limited use, so both are deferred together.
 
 | Resource | List | Get | Create | Update | Delete |
 |---|---|---|---|---|---|
 | `entertainment_configuration` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `behavior_instance` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `behavior_script_formula` | ✓ | ✓ | ✓ | — | ✓ |
 | `entertainment` | ✓ | ✓ | — | ✓ | — |
-| `behavior_script` | ✓ | ✓ | — | — | — |
-| `homekit` | ✓ | ✓ | — | ✓ | — |
-| `matter` | ✓ | ✓ | — | ✓ | — |
-| `matter_fabric` | ✓ | ✓ | — | — | ✓ |
-| `speaker` | ✓ | ✓ | — | ✓ | — |
 
 The generic aggregate endpoint (`GET /clip/v2/resource`, returning every
 resource on the bridge in one call) is also not implemented and isn't

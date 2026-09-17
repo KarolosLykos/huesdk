@@ -13,11 +13,13 @@ smart scenes (recurring weekly schedules), reading/updating/deleting
 devices, reading/updating a broad range of sensors (motion, temperature,
 light level, contact, button, tamper, bell button, rotary dial, camera
 motion, and their grouped/aggregate variants), controlling a whole room
-or zone at once via grouped lights, geofence-based presence clients, and
+or zone at once via grouped lights, geofence-based presence clients,
 network/device diagnostics and configuration (Zigbee/Wi-Fi connectivity,
 battery status, firmware update state, bridge geolocation, switch and
-power-output modes). Most other resource types (the rest of CLIP v2)
-aren't implemented yet — see [Roadmap](#roadmap--non-goals) and
+power-output modes), automations (behavior scripts and instances), and
+smart-home bridging status (HomeKit, Matter). Most other resource types
+(the rest of CLIP v2) aren't implemented yet — see
+[Roadmap](#roadmap--non-goals) and
 [API_STATUS.md](API_STATUS.md) for a full breakdown of what's implemented
 and tested.
 
@@ -378,6 +380,41 @@ _, err = client.UpdateGeofenceClient(ctx, ref.RID, huesdk.GeofenceClientUpdate{I
 _, err = client.DeleteGeofenceClient(ctx, ref.RID)
 ```
 
+## Automations
+
+A `behavior_instance` is a configured automation running one of the
+bridge's built-in `behavior_script`s (e.g. wake-up routines). Each
+script defines its own `configuration`/`state` shape, so those fields
+are passed through as raw JSON:
+
+```go
+scripts, err := client.GetBehaviorScripts(ctx)
+
+ref, err := client.CreateBehaviorInstance(ctx, huesdk.BehaviorInstanceCreate{
+	ScriptID:      scripts[0].ID,
+	Enabled:       true,
+	Configuration: json.RawMessage(`{"wake_time":"07:00"}`),
+})
+
+enabled := false
+_, err = client.UpdateBehaviorInstance(ctx, ref.RID, huesdk.BehaviorInstanceUpdate{Enabled: &enabled})
+
+_, err = client.DeleteBehaviorInstance(ctx, ref.RID)
+```
+
+## Smart-Home Bridging
+
+Check HomeKit/Matter pairing status, or reset them to re-pair:
+
+```go
+homekits, err := client.GetHomekits(ctx)
+_, err = client.ResetHomekit(ctx, homekits[0].ID)
+
+matters, err := client.GetMatters(ctx)
+fabrics, err := client.GetMatterFabrics(ctx) // paired ecosystems, e.g. Apple Home
+_, err = client.DeleteMatterFabric(ctx, fabrics[0].ID) // unpair one
+```
+
 ## Security
 
 By default, `Client` skips TLS certificate verification for requests to
@@ -418,16 +455,22 @@ the specific "please press the link button" error.
 
 ## Roadmap / Non-Goals
 
-This library currently supports 32 of the 45 CLIP v2 resource types,
-covering lighting, grouping, scenes, sensors, devices, and network/
-diagnostic resources. See [API_STATUS.md](API_STATUS.md) for the full
-per-resource, per-operation breakdown. Not yet implemented:
+This library currently supports 39 of the 45 CLIP v2 resource types,
+covering lighting, grouping, scenes, sensors, devices, network/
+diagnostic resources, automations, and Matter/HomeKit bridging status.
+See [API_STATUS.md](API_STATUS.md) for the full per-resource,
+per-operation breakdown. Not yet implemented:
 
-- The remaining ~13 resource types — Matter/HomeKit bridging, the Hue
-  Secure area-motion resources (`motion_area_configuration` and its
-  candidates), and automation/scripting (`behavior_script`,
-  `behavior_instance`, `entertainment_configuration`)
-- The Hue Entertainment streaming API
+- The Hue Secure area-motion resources (`motion_area_configuration` and
+  its candidates) — deferred, their schemas reference opaque
+  polygon-geometry types not practical to model without a live Hue
+  Secure camera to verify against
+- `entertainment` and `entertainment_configuration` — deferred together
+  with the Hue Entertainment streaming API below, since managing their
+  resource metadata without the ability to actually stream is of
+  limited use
+- The Hue Entertainment streaming API itself (real-time DTLS/UDP), as
+  opposed to the CLIP v2 REST resources above
 - A handful of `PUT` endpoints (`bridge`, `tamper`, `bell_button`,
   `relative_rotary`, `device_power`, `zgp_connectivity`,
   `wifi_connectivity`, `device_software_update`, `clip`) — deliberately
