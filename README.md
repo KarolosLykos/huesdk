@@ -12,10 +12,12 @@ link-button flow, reading bridge and light information, updating lights
 smart scenes (recurring weekly schedules), reading/updating/deleting
 devices, reading/updating a broad range of sensors (motion, temperature,
 light level, contact, button, tamper, bell button, rotary dial, camera
-motion, and their grouped/aggregate variants), and controlling a whole
-room or zone at once via grouped lights. Most other resource types (the
-rest of CLIP v2) aren't implemented yet — see
-[Roadmap](#roadmap--non-goals) and
+motion, and their grouped/aggregate variants), controlling a whole room
+or zone at once via grouped lights, geofence-based presence clients, and
+network/device diagnostics and configuration (Zigbee/Wi-Fi connectivity,
+battery status, firmware update state, bridge geolocation, switch and
+power-output modes). Most other resource types (the rest of CLIP v2)
+aren't implemented yet — see [Roadmap](#roadmap--non-goals) and
 [API_STATUS.md](API_STATUS.md) for a full breakdown of what's implemented
 and tested.
 
@@ -331,6 +333,51 @@ groupedMotion, err := client.GetGroupedMotions(ctx)
 groupedLightLevels, err := client.GetGroupedLightLevels(ctx)
 ```
 
+## Network and Device Diagnostics
+
+Connectivity, power, and firmware status are read-only; a few
+device-configuration resources support Update:
+
+```go
+devicePowers, err := client.GetDevicePowers(ctx)           // battery level/state
+zigbeeLinks, err := client.GetZigbeeConnectivities(ctx)     // Zigbee mesh health
+wifi, err := client.GetWifiConnectivities(ctx)              // bridge Wi-Fi status
+updates, err := client.GetDeviceSoftwareUpdates(ctx)        // pending firmware updates
+
+// Put the bridge into Zigbee commissioning mode to pair a new device.
+_, err = client.SearchForZigbeeDevices(ctx, discovery.ID, huesdk.ZigbeeDeviceSearchAction{
+	ActionType: "search",
+})
+
+// Set the bridge's location, used for sunset-based automations.
+_, err = client.UpdateGeolocation(ctx, geo.ID, huesdk.GeolocationUpdate{
+	Latitude: 52.37, Longitude: 4.895,
+})
+
+// Change a Hue Wall Switch Module's button layout, or a smart plug's
+// power-output behavior.
+_, err = client.UpdateSwitchInputConfiguration(ctx, switchConfig.ID, huesdk.SwitchInputConfigurationUpdate{
+	SwitchMode: &huesdk.SwitchModeUpdate{Mode: "switch_single_rocker"},
+})
+_, err = client.UpdatePowerOutputConfiguration(ctx, powerConfig.ID, huesdk.PowerOutputConfigurationUpdate{
+	OutputMode: &huesdk.PowerOutputModeUpdate{Mode: "always_on"},
+})
+```
+
+## Geofence Clients
+
+A `geofence_client` registers a device (e.g. a phone) for presence-based
+automation:
+
+```go
+ref, err := client.CreateGeofenceClient(ctx, huesdk.GeofenceClientCreate{Name: "My Phone"})
+
+isAtHome := true
+_, err = client.UpdateGeofenceClient(ctx, ref.RID, huesdk.GeofenceClientUpdate{IsAtHome: &isAtHome})
+
+_, err = client.DeleteGeofenceClient(ctx, ref.RID)
+```
+
 ## Security
 
 By default, `Client` skips TLS certificate verification for requests to
@@ -371,22 +418,21 @@ the specific "please press the link button" error.
 
 ## Roadmap / Non-Goals
 
-This library currently supports `bridge`, `light`, `zone`, `room`,
-`device`, `motion`, `temperature`, `light_level`, `contact`, `button`,
-`scene`, `grouped_light`, `bridge_home`, `service_group`, `smart_scene`,
-`tamper`, `bell_button`, `relative_rotary`, `grouped_motion`,
-`grouped_light_level`, and `camera_motion`. See
-[API_STATUS.md](API_STATUS.md) for the full per-resource, per-operation
-breakdown. Not yet implemented:
+This library currently supports 32 of the 45 CLIP v2 resource types,
+covering lighting, grouping, scenes, sensors, devices, and network/
+diagnostic resources. See [API_STATUS.md](API_STATUS.md) for the full
+per-resource, per-operation breakdown. Not yet implemented:
 
-- Most other resource types — device/network connectivity (Zigbee,
-  Wi-Fi, Matter, HomeKit), Hue Secure area-motion resources, automation
-  (`behavior_script`, `behavior_instance`), and the rest of CLIP v2's
-  ~24 remaining resource types
+- The remaining ~13 resource types — Matter/HomeKit bridging, the Hue
+  Secure area-motion resources (`motion_area_configuration` and its
+  candidates), and automation/scripting (`behavior_script`,
+  `behavior_instance`, `entertainment_configuration`)
 - The Hue Entertainment streaming API
-- `bridge`'s, `tamper`'s, `bell_button`'s, and `relative_rotary`'s `PUT`
-  endpoints — deliberately skipped, their bodies accept no real mutable
-  fields; see [API_STATUS.md](API_STATUS.md#implemented) for why
+- A handful of `PUT` endpoints (`bridge`, `tamper`, `bell_button`,
+  `relative_rotary`, `device_power`, `zgp_connectivity`,
+  `wifi_connectivity`, `device_software_update`, `clip`) — deliberately
+  skipped, their bodies accept no real mutable fields; see
+  [API_STATUS.md](API_STATUS.md#implemented) for why
 
 ## Testing
 

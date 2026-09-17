@@ -19,9 +19,9 @@ to build this doc; see [Sourcing](#sourcing) below for what changed._
 |---|---|
 | Bridge discovery methods | 3 / 3 (100%) — mDNS, cloud, manual IP |
 | Authentication | Link-button flow implemented (100%) |
-| CLIP v2 resource types with any support | 21 / 45 (~47%) — `bridge`, `light`, `zone`, `room`, `device`, `motion`, `temperature`, `light_level`, `contact`, `button`, `scene`, `grouped_light`, `bridge_home`, `service_group`, `smart_scene`, `tamper`, `bell_button`, `relative_rotary`, `grouped_motion`, `grouped_light_level`, `camera_motion` |
-| Unit test coverage (core package, `go test -cover`) | 87.7% of statements |
-| Unit tests | 158 |
+| CLIP v2 resource types with any support | 32 / 45 (~71%) — see the [Implemented](#implemented) table below for the full list |
+| Unit test coverage (core package, `go test -cover`) | 86.7% of statements |
+| Unit tests | 200 |
 | Integration tests (require a real bridge, `-tags=integration`) | 5 |
 
 ### Operation coverage (List / Get / Create / Update / Delete)
@@ -32,23 +32,24 @@ below) on every resource that supports mutation. Counts are per the full
 
 | Operation | Supported by the Hue API | Implemented in huesdk |
 |---|---|---|
-| List (`GET` collection) | 45 / 45 (100%) | 21 / 45 (~47%) |
-| Get (`GET` by ID) | 45 / 45 (100%) | 21 / 45 (~47%) |
-| Create (`POST`) | 9 / 45 (20%) — `behavior_instance`, `behavior_script_formula`, `entertainment_configuration`, `geofence_client`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 5 / 9 (~56%) — `zone`, `room`, `scene`, `service_group`, `smart_scene` |
-| Update (`PUT`) | 41 / 45 (~91%) — all except `bridge_home`, `behavior_script`, `behavior_script_formula`, `matter_fabric` | 16 / 41 (~39%) — `light`, `zone`, `room`, `device`, `motion`, `temperature`, `light_level`, `contact`, `button`, `scene`, `grouped_light`, `service_group`, `smart_scene`, `grouped_motion`, `grouped_light_level`, `camera_motion` |
-| Delete (`DELETE`) | 12 / 45 (~27%) — `behavior_instance`, `behavior_script_formula`, `device`, `entertainment_configuration`, `geofence_client`, `matter_fabric`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 6 / 12 (50%) — `zone`, `room`, `device`, `scene`, `service_group`, `smart_scene` |
-| **Total operations** | **152** | **69 (~45.4%)** |
+| List (`GET` collection) | 45 / 45 (100%) | 32 / 45 (~71%) |
+| Get (`GET` by ID) | 45 / 45 (100%) | 32 / 45 (~71%) |
+| Create (`POST`) | 9 / 45 (20%) — `behavior_instance`, `behavior_script_formula`, `entertainment_configuration`, `geofence_client`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 6 / 9 (~67%) — `zone`, `room`, `scene`, `service_group`, `smart_scene`, `geofence_client` |
+| Update (`PUT`) | 41 / 45 (~91%) — all except `bridge_home`, `behavior_script`, `behavior_script_formula`, `matter_fabric` | 22 / 41 (~54%) — see the Implemented table below |
+| Delete (`DELETE`) | 12 / 45 (~27%) — `behavior_instance`, `behavior_script_formula`, `device`, `entertainment_configuration`, `geofence_client`, `matter_fabric`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 7 / 12 (~58%) — `zone`, `room`, `device`, `scene`, `service_group`, `smart_scene`, `geofence_client` |
+| **Total operations** | **152** | **99 (~65.1%)** |
 
 That 152 is every (resource, verb) pair the real API exposes, e.g. `light`
 contributes List+Get+Update (3) but not Create/Delete since individual
 lights are physical devices you can't create or delete over the API. Of
-the twenty-one resources huesdk has started, it covers 69 / 73 (~94.5%)
+the thirty-two resources huesdk has started, it covers 99 / 108 (~91.7%)
 of *their* available operations — the gaps are `bridge`, `tamper`,
-`bell_button`, and `relative_rotary`, each missing only Update
-(deliberately — their PUT bodies accept no real mutable fields; see
-below). The low headline number (69/152) reflects that 24 resource types
-haven't been started at all, not that the started ones are shallow. See
-[Roadmap](README.md#roadmap--non-goals).
+`bell_button`, `relative_rotary`, `device_power`, `zgp_connectivity`,
+`wifi_connectivity`, `device_software_update`, and `clip`, each missing
+only Update (deliberately — their PUT bodies accept no real mutable
+fields; see below). The low headline number (99/152) reflects that 13
+resource types haven't been started at all, not that the started ones
+are shallow. See [Roadmap](README.md#roadmap--non-goals).
 
 `light`'s collection endpoint (`PUT /clip/v2/resource/light`, no ID) is
 the one resource with a genuine bulk-update capability — a single request
@@ -96,6 +97,17 @@ uniform across all 45 resources).
 | `grouped_motion` | ✅ `GetGroupedMotions` | ✅ `GetGroupedMotion` | — | ✅ `UpdateGroupedMotion` (enabled) | — | ✅ `grouped_motion_test.go` | — (not yet exercised in `integration_test.go`) |
 | `grouped_light_level` | ✅ `GetGroupedLightLevels` | ✅ `GetGroupedLightLevel` | — | ✅ `UpdateGroupedLightLevel` (enabled) | — | ✅ `grouped_light_level_test.go` | — (not yet exercised in `integration_test.go`) |
 | `camera_motion` | ✅ `GetCameraMotions` | ✅ `GetCameraMotion` | — | ✅ `UpdateCameraMotion` (enabled, sensitivity) | — | ✅ `camera_motion_test.go` | — (not yet exercised in `integration_test.go`) |
+| `device_power` | ✅ `GetDevicePowers` | ✅ `GetDevicePower` | — | deliberately skipped[^content-free-put] | — | ✅ `device_power_test.go` | — (not yet exercised in `integration_test.go`) |
+| `zgp_connectivity` | ✅ `GetZgpConnectivities` | ✅ `GetZgpConnectivity` | — | deliberately skipped[^content-free-put] | — | ✅ `zgp_connectivity_test.go` | — (not yet exercised in `integration_test.go`) |
+| `wifi_connectivity` | ✅ `GetWifiConnectivities` | ✅ `GetWifiConnectivity` | — | deliberately skipped[^content-free-put] | — | ✅ `wifi_connectivity_test.go` | — (not yet exercised in `integration_test.go`) |
+| `device_software_update` | ✅ `GetDeviceSoftwareUpdates` | ✅ `GetDeviceSoftwareUpdate` | — | deliberately skipped[^content-free-put] | — | ✅ `device_software_update_test.go` | — (not yet exercised in `integration_test.go`) |
+| `clip` | ✅ `GetClipResources` | ✅ `GetClipResource` | — | deliberately skipped[^content-free-put] | — | ✅ `clip_test.go` | — (not yet exercised in `integration_test.go`) |
+| `zigbee_connectivity` | ✅ `GetZigbeeConnectivities` | ✅ `GetZigbeeConnectivity` | — | ✅ `UpdateZigbeeConnectivity` (channel) | — | ✅ `zigbee_connectivity_test.go` | — (not yet exercised in `integration_test.go`) |
+| `zigbee_device_discovery` | ✅ `GetZigbeeDeviceDiscoveries` | ✅ `GetZigbeeDeviceDiscovery` | — | ✅ `SearchForZigbeeDevices` (starts Zigbee commissioning) | — | ✅ `zigbee_device_discovery_test.go` | — (not yet exercised in `integration_test.go`) |
+| `geolocation` | ✅ `GetGeolocations` | ✅ `GetGeolocation` | — | ✅ `UpdateGeolocation` (latitude, longitude) | — | ✅ `geolocation_test.go` | — (not yet exercised in `integration_test.go`) |
+| `switch_input_configuration` | ✅ `GetSwitchInputConfigurations` | ✅ `GetSwitchInputConfiguration` | — | ✅ `UpdateSwitchInputConfiguration` (switch mode) | — | ✅ `switch_input_configuration_test.go` | — (not yet exercised in `integration_test.go`) |
+| `power_output_configuration` | ✅ `GetPowerOutputConfigurations` | ✅ `GetPowerOutputConfiguration` | — | ✅ `UpdatePowerOutputConfiguration` (output mode) | — | ✅ `power_output_configuration_test.go` | — (not yet exercised in `integration_test.go`) |
+| `geofence_client` | ✅ `GetGeofenceClients` | ✅ `GetGeofenceClient` | ✅ `CreateGeofenceClient` | ✅ `UpdateGeofenceClient` | ✅ `DeleteGeofenceClient` | ✅ `geofence_client_test.go` | — (not yet exercised in `integration_test.go`) |
 
 `—` means the Hue API itself doesn't expose that operation for the
 resource (e.g. you can't `POST` a new physical light or bridge into
@@ -125,7 +137,7 @@ doesn't yet.
 
 ### Full operation matrix
 
-The other 24 CLIP v2 resource types, grouped by area. None have any Go
+The other 13 CLIP v2 resource types, grouped by area. None have any Go
 type, method, or test coverage yet. `✓` = supported by the Hue API, not
 yet implemented; `—` = not supported by the Hue API for that resource.
 The "Core lighting & grouping" category from earlier revisions of this
@@ -140,21 +152,8 @@ doc is now fully implemented and folded into the table above.
 | `security_area_motion` | ✓ | ✓ | — | ✓ | — |
 | `convenience_area_motion` | ✓ | ✓ | — | ✓ | — |
 
-**Device & network management**
-
-| Resource | List | Get | Create | Update | Delete |
-|---|---|---|---|---|---|
-| `geofence_client` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `device_power` | ✓ | ✓ | — | ✓ | — |
-| `device_software_update` | ✓ | ✓ | — | ✓ | — |
-| `zigbee_connectivity` | ✓ | ✓ | — | ✓ | — |
-| `zigbee_device_discovery` | ✓ | ✓ | — | ✓ | — |
-| `zgp_connectivity` | ✓ | ✓ | — | ✓ | — |
-| `wifi_connectivity` | ✓ | ✓ | — | ✓ | — |
-| `geolocation` | ✓ | ✓ | — | ✓ | — |
-| `switch_input_configuration` | ✓ | ✓ | — | ✓ | — |
-| `power_output_configuration` | ✓ | ✓ | — | ✓ | — |
-| `clip` | ✓ | ✓ | — | ✓ | — |
+All "Device & network management" resources are now implemented and
+folded into the Implemented table above.
 
 **Integrations & automation**
 
