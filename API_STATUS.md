@@ -13,9 +13,9 @@ _Last updated: 2026-09-17._
 |---|---|
 | Bridge discovery methods | 3 / 3 (100%) — mDNS, cloud, manual IP |
 | Authentication | Link-button flow implemented (100%) |
-| CLIP v2 resource types with any support | 2 / 41 (~5%) — `bridge`, `light` |
-| Unit test coverage (core package, `go test -cover`) | 92.4% of statements |
-| Unit tests | 53 |
+| CLIP v2 resource types with any support | 3 / 41 (~7%) — `bridge`, `light`, `zone` |
+| Unit test coverage (core package, `go test -cover`) | 91.0% of statements |
+| Unit tests | 63 |
 | Integration tests (require a real bridge, `-tags=integration`) | 5 |
 
 ### Operation coverage (List / Get / Create / Update / Delete)
@@ -26,20 +26,22 @@ below) on every resource that supports mutation. Counts are per the full
 
 | Operation | Supported by the Hue API | Implemented in huesdk |
 |---|---|---|
-| List (`GET` collection) | 41 / 41 (100%) | 2 / 41 (~5%) — `bridge`, `light` |
-| Get (`GET` by ID) | 41 / 41 (100%) | 2 / 41 (~5%) — `bridge`, `light` |
-| Create (`POST`) | 4 / 41 (~10%) — `room`, `scene`, `smart_scene`, `zone` | 0 / 4 (0%) |
-| Update (`PUT`) | 39 / 41 (~95%) — all except `bridge_home`, `device_power` | 1 / 39 (~2.6%) — `light` |
-| Delete (`DELETE`) | 5 / 41 (~12%) — `device`, `room`, `scene`, `smart_scene`, `zone` | 0 / 5 (0%) |
-| **Total operations** | **130** | **5 (~3.8%)** |
+| List (`GET` collection) | 41 / 41 (100%) | 3 / 41 (~7%) — `bridge`, `light`, `zone` |
+| Get (`GET` by ID) | 41 / 41 (100%) | 3 / 41 (~7%) — `bridge`, `light`, `zone` |
+| Create (`POST`) | 4 / 41 (~10%) — `room`, `scene`, `smart_scene`, `zone` | 1 / 4 (25%) — `zone` |
+| Update (`PUT`) | 39 / 41 (~95%) — all except `bridge_home`, `device_power` | 2 / 39 (~5%) — `light`, `zone` |
+| Delete (`DELETE`) | 5 / 41 (~12%) — `device`, `room`, `scene`, `smart_scene`, `zone` | 1 / 5 (20%) — `zone` |
+| **Total operations** | **130** | **10 (~7.7%)** |
 
 That 130 is every (resource, verb) pair the real API exposes, e.g. `light`
 contributes List+Get+Update (3) but not Create/Delete since individual
 lights are physical devices you can't create or delete over the API. Of
-the two resources huesdk has started, it covers 5 / 6 (83%) of *their*
-available operations (only `bridge`'s Update is missing); the low
-headline number reflects that 39 resource types haven't been started at
-all, not that the started ones are shallow. See [Roadmap](README.md#roadmap--non-goals).
+the three resources huesdk has started, it covers 10 / 11 (91%) of *their*
+available operations — `light` and `zone` are fully covered (`zone` has
+full CRUD), and only `bridge`'s Update is missing (deliberately — see
+below). The low headline number (10/130) reflects that 38 resource types
+haven't been started at all, not that the started ones are shallow. See
+[Roadmap](README.md#roadmap--non-goals).
 
 ## Connectivity & Authentication
 
@@ -57,17 +59,24 @@ all, not that the started ones are shallow. See [Roadmap](README.md#roadmap--non
 
 | Resource | List | Get | Create | Update | Delete | Unit tested | Integration tested |
 |---|---|---|---|---|---|---|---|
-| `bridge` | ✅ `GetBridges` | ✅ `GetBridge` | — | ✓ not implemented | — | ✅ `bridge_test.go` | ✅ `TestIntegration_GetBridges` |
+| `bridge` | ✅ `GetBridges` | ✅ `GetBridge` | — | deliberately skipped[^bridge-put] | — | ✅ `bridge_test.go` | ✅ `TestIntegration_GetBridges` |
 | `light` | ✅ `GetLights` | ✅ `GetLight` | — | ✅ `UpdateLight` (on, dimming, color, color temperature) | — | ✅ `light_test.go` | — (not yet exercised in `integration_test.go`) |
+| `zone` | ✅ `GetZones` | ✅ `GetZone` | ✅ `CreateZone` | ✅ `UpdateZone` | ✅ `DeleteZone` | ✅ `zone_test.go` | — (not yet exercised in `integration_test.go`) |
 
 `—` means the Hue API itself doesn't expose that operation for the
 resource (e.g. you can't `POST` a new physical light or bridge into
 existence). `✓ not implemented` means the API supports it but huesdk
 doesn't yet.
 
+[^bridge-put]: The bridge resource's PUT body (per the CLIP v2 spec) only
+    accepts a `type` field re-asserting `"bridge"` — there is no actual
+    mutable state on this resource. An `UpdateBridge` method would compile
+    and round-trip successfully but change nothing, so it's intentionally
+    not implemented rather than shipped as a misleading no-op.
+
 ### Full operation matrix
 
-The other 39 CLIP v2 resource types, grouped by area. None have any Go
+The other 38 CLIP v2 resource types, grouped by area. None have any Go
 type, method, or test coverage yet. `✓` = supported by the Hue API, not
 yet implemented; `—` = not supported by the Hue API for that resource.
 
@@ -76,7 +85,6 @@ yet implemented; `—` = not supported by the Hue API for that resource.
 | Resource | List | Get | Create | Update | Delete |
 |---|---|---|---|---|---|
 | `room` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `zone` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `scene` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `smart_scene` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `device` | ✓ | ✓ | — | ✓ | ✓ |

@@ -7,9 +7,9 @@
 A Go client library for the [Philips Hue API v2](https://developers.meethue.com/develop/hue-api-v2/) (CLIP v2).
 
 It currently covers locating a bridge, registering an application via the
-link-button flow, reading bridge and light information, and updating
-lights (on/off, brightness, color). Most other resource types (rooms,
-zones, scenes, sensors, etc.) aren't implemented yet — see
+link-button flow, reading bridge and light information, updating lights
+(on/off, brightness, color), and full CRUD on zones. Most other resource
+types (rooms, scenes, devices, sensors, etc.) aren't implemented yet — see
 [Roadmap](#roadmap--non-goals) and [API_STATUS.md](API_STATUS.md) for a
 full breakdown of what's implemented and tested.
 
@@ -153,6 +153,27 @@ _, err = client.UpdateLight(ctx, light.ID, huesdk.LightUpdate{
 })
 ```
 
+## Managing Zones
+
+Zones group lights and other services together (e.g. "Living Room",
+"TV Zone") independently of physical rooms:
+
+```go
+zones, err := client.GetZones(ctx)
+zone, err := client.GetZone(ctx, zones[0].ID)
+
+ref, err := client.CreateZone(ctx, huesdk.ZoneCreate{
+	Children: []huesdk.ResourceRef{{RID: light.ID, RType: "light"}},
+	Metadata: huesdk.GroupMetadata{Name: "TV Zone", Archetype: "tv"},
+})
+
+_, err = client.UpdateZone(ctx, ref.RID, huesdk.ZoneUpdate{
+	Metadata: &huesdk.GroupMetadata{Name: "Media Room"},
+})
+
+_, err = client.DeleteZone(ctx, ref.RID)
+```
+
 ## Security
 
 By default, `Client` skips TLS certificate verification for requests to
@@ -193,12 +214,16 @@ the specific "please press the link button" error.
 
 ## Roadmap / Non-Goals
 
-This library currently supports read-only (GET) access to two resource
-types. Not yet implemented:
+This library currently supports `bridge`, `light`, and `zone`. See
+[API_STATUS.md](API_STATUS.md) for the full per-resource, per-operation
+breakdown. Not yet implemented:
 
-- Mutating requests (PUT) — turning lights on/off, changing brightness/color
-- Additional resource types — groups, scenes, sensors, rules, rooms, zones
+- Most other resource types — `room`, `scene`, `device`, sensors
+  (`motion`, `temperature`, `button`, etc.), and the rest of CLIP v2's ~40
+  resource types
 - The Hue Entertainment streaming API
+- `bridge`'s `PUT` endpoint — deliberately skipped; see
+  [API_STATUS.md](API_STATUS.md#implemented) for why
 
 ## Testing
 
