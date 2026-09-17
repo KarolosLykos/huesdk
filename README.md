@@ -8,10 +8,10 @@ A Go client library for the [Philips Hue API v2](https://developers.meethue.com/
 
 It currently covers locating a bridge, registering an application via the
 link-button flow, reading bridge and light information, updating lights
-(on/off, brightness, color), full CRUD on zones and rooms, reading/
-updating/deleting devices, and reading/updating the core sensor types
-(motion, temperature, light level, contact, button). Most other resource
-types (scenes, groups of sensors, and the rest of CLIP v2) aren't
+(on/off, brightness, color), full CRUD on zones, rooms, and scenes,
+reading/updating/deleting devices, and reading/updating the core sensor
+types (motion, temperature, light level, contact, button). Most other
+resource types (groups of sensors, and the rest of CLIP v2) aren't
 implemented yet — see [Roadmap](#roadmap--non-goals) and
 [API_STATUS.md](API_STATUS.md) for a full breakdown of what's implemented
 and tested.
@@ -217,6 +217,32 @@ _, err = client.UpdateDevice(ctx, device.ID, huesdk.DeviceUpdate{
 _, err = client.DeleteDevice(ctx, device.ID)
 ```
 
+## Managing Scenes
+
+A scene stores a light state (on/off, brightness, color) per target and
+recalls them together:
+
+```go
+scenes, err := client.GetScenes(ctx)
+
+ref, err := client.CreateScene(ctx, huesdk.SceneCreate{
+	Actions: []huesdk.SceneAction{{
+		Target: huesdk.ResourceRef{RID: light.ID, RType: "light"},
+		Action: huesdk.SceneActionState{
+			On:      &huesdk.OnState{On: true},
+			Dimming: &huesdk.Dimming{Brightness: 40},
+		},
+	}},
+	Metadata: huesdk.SceneMetadata{Name: "Relax"},
+	Group:    huesdk.ResourceRef{RID: room.ID, RType: "room"},
+})
+
+// Activate the scene, applying its stored states to the target lights.
+_, err = client.RecallScene(ctx, ref.RID, huesdk.SceneRecall{Action: "active"})
+
+_, err = client.DeleteScene(ctx, ref.RID)
+```
+
 ## Reading Sensors
 
 The Hue Motion Sensor exposes `motion`, `temperature`, and `light_level`
@@ -279,12 +305,12 @@ the specific "please press the link button" error.
 ## Roadmap / Non-Goals
 
 This library currently supports `bridge`, `light`, `zone`, `room`,
-`device`, `motion`, `temperature`, `light_level`, `contact`, and `button`.
-See [API_STATUS.md](API_STATUS.md) for the full per-resource,
+`device`, `motion`, `temperature`, `light_level`, `contact`, `button`, and
+`scene`. See [API_STATUS.md](API_STATUS.md) for the full per-resource,
 per-operation breakdown. Not yet implemented:
 
-- Most other resource types — `scene`, `grouped_light`, grouped sensor
-  variants, and the rest of CLIP v2's ~35 remaining resource types
+- Most other resource types — `smart_scene`, `grouped_light`, grouped
+  sensor variants, and the rest of CLIP v2's ~34 remaining resource types
 - The Hue Entertainment streaming API
 - `bridge`'s `PUT` endpoint — deliberately skipped; see
   [API_STATUS.md](API_STATUS.md#implemented) for why
