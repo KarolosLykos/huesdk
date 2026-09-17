@@ -8,9 +8,11 @@ A Go client library for the [Philips Hue API v2](https://developers.meethue.com/
 
 It currently covers locating a bridge, registering an application via the
 link-button flow, reading bridge and light information, updating lights
-(on/off, brightness, color), full CRUD on zones and rooms, and reading/
-updating/deleting devices. Most other resource types (scenes, sensors,
-etc.) aren't implemented yet — see [Roadmap](#roadmap--non-goals) and
+(on/off, brightness, color), full CRUD on zones and rooms, reading/
+updating/deleting devices, and reading/updating the core sensor types
+(motion, temperature, light level, contact, button). Most other resource
+types (scenes, groups of sensors, and the rest of CLIP v2) aren't
+implemented yet — see [Roadmap](#roadmap--non-goals) and
 [API_STATUS.md](API_STATUS.md) for a full breakdown of what's implemented
 and tested.
 
@@ -215,6 +217,27 @@ _, err = client.UpdateDevice(ctx, device.ID, huesdk.DeviceUpdate{
 _, err = client.DeleteDevice(ctx, device.ID)
 ```
 
+## Reading Sensors
+
+The Hue Motion Sensor exposes `motion`, `temperature`, and `light_level`
+as separate services on one physical device; contact sensors and buttons
+are their own resource types. All of these are read-only in practice
+(their only mutable field toggles whether the sensor is active):
+
+```go
+motionSensors, err := client.GetMotionSensors(ctx)
+temperatureSensors, err := client.GetTemperatureSensors(ctx)
+lightLevelSensors, err := client.GetLightLevelSensors(ctx)
+contactSensors, err := client.GetContactSensors(ctx)
+buttons, err := client.GetButtons(ctx)
+
+// Disable a sensor without removing it.
+disabled := false
+_, err = client.UpdateTemperatureSensor(ctx, temperatureSensors[0].ID, huesdk.EnabledUpdate{
+	Enabled: &disabled,
+})
+```
+
 ## Security
 
 By default, `Client` skips TLS certificate verification for requests to
@@ -255,12 +278,13 @@ the specific "please press the link button" error.
 
 ## Roadmap / Non-Goals
 
-This library currently supports `bridge`, `light`, `zone`, `room`, and
-`device`. See [API_STATUS.md](API_STATUS.md) for the full per-resource,
+This library currently supports `bridge`, `light`, `zone`, `room`,
+`device`, `motion`, `temperature`, `light_level`, `contact`, and `button`.
+See [API_STATUS.md](API_STATUS.md) for the full per-resource,
 per-operation breakdown. Not yet implemented:
 
-- Most other resource types — `scene`, sensors (`motion`, `temperature`,
-  `button`, etc.), and the rest of CLIP v2's ~40 resource types
+- Most other resource types — `scene`, `grouped_light`, grouped sensor
+  variants, and the rest of CLIP v2's ~31 remaining resource types
 - The Hue Entertainment streaming API
 - `bridge`'s `PUT` endpoint — deliberately skipped; see
   [API_STATUS.md](API_STATUS.md#implemented) for why

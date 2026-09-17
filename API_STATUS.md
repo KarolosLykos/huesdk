@@ -13,9 +13,9 @@ _Last updated: 2026-09-17._
 |---|---|
 | Bridge discovery methods | 3 / 3 (100%) — mDNS, cloud, manual IP |
 | Authentication | Link-button flow implemented (100%) |
-| CLIP v2 resource types with any support | 5 / 41 (~12%) — `bridge`, `light`, `zone`, `room`, `device` |
-| Unit test coverage (core package, `go test -cover`) | 92.3% of statements |
-| Unit tests | 81 |
+| CLIP v2 resource types with any support | 10 / 41 (~24%) — `bridge`, `light`, `zone`, `room`, `device`, `motion`, `temperature`, `light_level`, `contact`, `button` |
+| Unit test coverage (core package, `go test -cover`) | 90.3% of statements |
+| Unit tests | 102 |
 | Integration tests (require a real bridge, `-tags=integration`) | 5 |
 
 ### Operation coverage (List / Get / Create / Update / Delete)
@@ -26,22 +26,20 @@ below) on every resource that supports mutation. Counts are per the full
 
 | Operation | Supported by the Hue API | Implemented in huesdk |
 |---|---|---|
-| List (`GET` collection) | 41 / 41 (100%) | 5 / 41 (~12%) — `bridge`, `light`, `zone`, `room`, `device` |
-| Get (`GET` by ID) | 41 / 41 (100%) | 5 / 41 (~12%) — `bridge`, `light`, `zone`, `room`, `device` |
+| List (`GET` collection) | 41 / 41 (100%) | 10 / 41 (~24%) |
+| Get (`GET` by ID) | 41 / 41 (100%) | 10 / 41 (~24%) |
 | Create (`POST`) | 4 / 41 (~10%) — `room`, `scene`, `smart_scene`, `zone` | 2 / 4 (50%) — `zone`, `room` |
-| Update (`PUT`) | 39 / 41 (~95%) — all except `bridge_home`, `device_power` | 4 / 39 (~10%) — `light`, `zone`, `room`, `device` |
+| Update (`PUT`) | 39 / 41 (~95%) — all except `bridge_home`, `device_power` | 9 / 39 (~23%) — `light`, `zone`, `room`, `device`, `motion`, `temperature`, `light_level`, `contact`, `button` |
 | Delete (`DELETE`) | 5 / 41 (~12%) — `device`, `room`, `scene`, `smart_scene`, `zone` | 3 / 5 (60%) — `zone`, `room`, `device` |
-| **Total operations** | **130** | **19 (~14.6%)** |
+| **Total operations** | **130** | **34 (~26.2%)** |
 
 That 130 is every (resource, verb) pair the real API exposes, e.g. `light`
 contributes List+Get+Update (3) but not Create/Delete since individual
 lights are physical devices you can't create or delete over the API. Of
-the five resources huesdk has started, it covers 19 / 20 (95%) of *their*
-available operations — `light`, `zone`, `room`, and `device` are each
-fully covered (`zone` and `room` have full CRUD; `device` has no Create in
-the real API either, so List+Get+Update+Delete is its full set), and only
-`bridge`'s Update is missing (deliberately — see below). The low headline
-number (19/130) reflects that 36 resource types haven't been started at
+the ten resources huesdk has started, it covers 34 / 35 (97%) of *their*
+available operations — every one of them is fully covered except `bridge`,
+where only Update is missing (deliberately — see below). The low headline
+number (34/130) reflects that 31 resource types haven't been started at
 all, not that the started ones are shallow. See [Roadmap](README.md#roadmap--non-goals).
 
 ## Connectivity & Authentication
@@ -65,6 +63,11 @@ all, not that the started ones are shallow. See [Roadmap](README.md#roadmap--non
 | `zone` | ✅ `GetZones` | ✅ `GetZone` | ✅ `CreateZone` | ✅ `UpdateZone` | ✅ `DeleteZone` | ✅ `zone_test.go` | — (not yet exercised in `integration_test.go`) |
 | `device` | ✅ `GetDevices` | ✅ `GetDevice` | — | ✅ `UpdateDevice` (metadata, identify) | ✅ `DeleteDevice` | ✅ `device_test.go` | — (not yet exercised in `integration_test.go`) |
 | `room` | ✅ `GetRooms` | ✅ `GetRoom` | ✅ `CreateRoom` | ✅ `UpdateRoom` | ✅ `DeleteRoom` | ✅ `room_test.go` | — (not yet exercised in `integration_test.go`) |
+| `motion` | ✅ `GetMotionSensors` | ✅ `GetMotionSensor` | — | ✅ `UpdateMotionSensor` (enabled, sensitivity) | — | ✅ `motion_test.go` | — (not yet exercised in `integration_test.go`) |
+| `temperature` | ✅ `GetTemperatureSensors` | ✅ `GetTemperatureSensor` | — | ✅ `UpdateTemperatureSensor` (enabled) | — | ✅ `temperature_test.go` | — (not yet exercised in `integration_test.go`) |
+| `light_level` | ✅ `GetLightLevelSensors` | ✅ `GetLightLevelSensor` | — | ✅ `UpdateLightLevelSensor` (enabled) | — | ✅ `light_level_test.go` | — (not yet exercised in `integration_test.go`) |
+| `contact` | ✅ `GetContactSensors` | ✅ `GetContactSensor` | — | ✅ `UpdateContactSensor` (enabled) | — | ✅ `contact_test.go` | — (not yet exercised in `integration_test.go`) |
+| `button` | ✅ `GetButtons` | ✅ `GetButton` | — | ✅ `UpdateButton` (control ID, repeat interval) | — | ✅ `button_test.go` | — (not yet exercised in `integration_test.go`) |
 
 `—` means the Hue API itself doesn't expose that operation for the
 resource (e.g. you can't `POST` a new physical light or bridge into
@@ -79,7 +82,7 @@ doesn't yet.
 
 ### Full operation matrix
 
-The other 36 CLIP v2 resource types, grouped by area. None have any Go
+The other 31 CLIP v2 resource types, grouped by area. None have any Go
 type, method, or test coverage yet. `✓` = supported by the Hue API, not
 yet implemented; `—` = not supported by the Hue API for that resource.
 
@@ -97,15 +100,10 @@ yet implemented; `—` = not supported by the Hue API for that resource.
 
 | Resource | List | Get | Create | Update | Delete |
 |---|---|---|---|---|---|
-| `motion` | ✓ | ✓ | — | ✓ | — |
 | `grouped_motion` | ✓ | ✓ | — | ✓ | — |
-| `temperature` | ✓ | ✓ | — | ✓ | — |
-| `light_level` | ✓ | ✓ | — | ✓ | — |
 | `grouped_light_level` | ✓ | ✓ | — | ✓ | — |
-| `button` | ✓ | ✓ | — | ✓ | — |
 | `bell_button` | ✓ | ✓ | — | ✓ | — |
 | `relative_rotary` | ✓ | ✓ | — | ✓ | — |
-| `contact` | ✓ | ✓ | — | ✓ | — |
 | `tamper` | ✓ | ✓ | — | ✓ | — |
 | `camera_motion` | ✓ | ✓ | — | ✓ | — |
 | `motion_area_candidate` | ✓ | ✓ | — | ✓ | — |
