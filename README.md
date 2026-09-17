@@ -326,12 +326,12 @@ the specific "please press the link button" error.
 
 This library currently supports `bridge`, `light`, `zone`, `room`,
 `device`, `motion`, `temperature`, `light_level`, `contact`, `button`,
-`scene`, `grouped_light`, and `bridge_home`. See
+`scene`, `grouped_light`, `bridge_home`, and `service_group`. See
 [API_STATUS.md](API_STATUS.md) for the full per-resource, per-operation
 breakdown. Not yet implemented:
 
-- Most other resource types — `smart_scene`, `service_group`, grouped
-  sensor variants, and the rest of CLIP v2's ~32 remaining resource types
+- Most other resource types — `smart_scene`, grouped sensor variants, and
+  the rest of CLIP v2's ~31 remaining resource types
 - The Hue Entertainment streaming API
 - `bridge`'s `PUT` endpoint — deliberately skipped; see
   [API_STATUS.md](API_STATUS.md#implemented) for why
