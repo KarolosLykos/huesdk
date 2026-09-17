@@ -128,3 +128,18 @@ func doJSON[T any](ctx context.Context, c *Client, method, path string, body any
 	}
 	return env, nil
 }
+
+// mutate performs a POST/PUT/DELETE request against path and returns the
+// first ResourceRef from the response envelope's data array. CLIP v2
+// mutation endpoints return only resource identifiers, never full
+// resource state, regardless of the request body's shape.
+func mutate(ctx context.Context, c *Client, method, path string, body any) (ResourceRef, error) {
+	env, err := doJSON[ResourceRef](ctx, c, method, path, body)
+	if err != nil {
+		return ResourceRef{}, err
+	}
+	if len(env.Data) == 0 {
+		return ResourceRef{}, fmt.Errorf("huesdk: %s %s: %w", method, path, &APIError{})
+	}
+	return env.Data[0], nil
+}

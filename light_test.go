@@ -2,7 +2,9 @@ package huesdk
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"testing"
 )
@@ -140,5 +142,70 @@ func TestGetLights_Non2xxStatus(t *testing.T) {
 
 	if _, err := c.GetLights(context.Background()); err == nil {
 		t.Fatal("GetLights() error = nil, want error")
+	}
+}
+
+func TestUpdateLight_Success(t *testing.T) {
+	var gotMethod, gotPath string
+	var gotBody map[string]any
+	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod = r.Method
+		gotPath = r.URL.Path
+		body, _ := io.ReadAll(r.Body)
+		json.Unmarshal(body, &gotBody)
+		w.Write([]byte(`{"errors":[],"data":[{"rid":"light-1","rtype":"light"}]}`))
+	})
+
+	brightness := 42.0
+	ref, err := c.UpdateLight(context.Background(), "light-1", LightUpdate{
+		On:      &OnState{On: true},
+		Dimming: &Dimming{Brightness: brightness},
+	})
+	if err != nil {
+		t.Fatalf("UpdateLight() error = %v", err)
+	}
+	if want := (ResourceRef{RID: "light-1", RType: "light"}); ref != want {
+		t.Errorf("ref = %+v, want %+v", ref, want)
+	}
+	if gotMethod != http.MethodPut {
+		t.Errorf("method = %q, want PUT", gotMethod)
+	}
+	if gotPath != "/clip/v2/resource/light/light-1" {
+		t.Errorf("path = %q, want %q", gotPath, "/clip/v2/resource/light/light-1")
+	}
+
+	on, _ := gotBody["on"].(map[string]any)
+	if on["on"] != true {
+		t.Errorf("request body on.on = %v, want true", on["on"])
+	}
+	dimming, _ := gotBody["dimming"].(map[string]any)
+	if dimming["brightness"] != 42.0 {
+		t.Errorf("request body dimming.brightness = %v, want 42", dimming["brightness"])
+	}
+	if _, present := gotBody["color"]; present {
+		t.Errorf("request body unexpectedly includes color: %v", gotBody["color"])
+	}
+}
+
+func TestUpdateLight_BridgeErrorEnvelope(t *testing.T) {
+	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"errors":[{"description":"unauthorized"}],"data":[]}`))
+	})
+
+	_, err := c.UpdateLight(context.Background(), "light-1", LightUpdate{On: &OnState{On: true}})
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("UpdateLight() error = %v, want *APIError", err)
+	}
+}
+
+func TestUpdateLight_EmptyDataArray(t *testing.T) {
+	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"errors":[],"data":[]}`))
+	})
+
+	_, err := c.UpdateLight(context.Background(), "light-1", LightUpdate{On: &OnState{On: true}})
+	if err == nil {
+		t.Fatal("UpdateLight() error = nil, want error for empty data array")
 	}
 }

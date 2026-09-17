@@ -7,9 +7,11 @@
 A Go client library for the [Philips Hue API v2](https://developers.meethue.com/develop/hue-api-v2/) (CLIP v2).
 
 It currently covers locating a bridge, registering an application via the
-link-button flow, and reading bridge and light information. Mutating calls
-(turning lights on/off, scenes, etc.) are not implemented yet — see
-[Roadmap](#roadmap--non-goals).
+link-button flow, reading bridge and light information, and updating
+lights (on/off, brightness, color). Most other resource types (rooms,
+zones, scenes, sensors, etc.) aren't implemented yet — see
+[Roadmap](#roadmap--non-goals) and [API_STATUS.md](API_STATUS.md) for a
+full breakdown of what's implemented and tested.
 
 ## Install
 
@@ -131,6 +133,24 @@ bridge, err := client.GetBridge(ctx, bridges[0].ID)
 
 lights, err := client.GetLights(ctx)
 light, err := client.GetLight(ctx, lights[0].ID)
+```
+
+## Updating Lights
+
+`UpdateLight` sends a partial update — only the fields you set are sent to
+the bridge, so unrelated light properties are left untouched:
+
+```go
+// Turn a light on and set its brightness.
+_, err := client.UpdateLight(ctx, light.ID, huesdk.LightUpdate{
+	On:      &huesdk.OnState{On: true},
+	Dimming: &huesdk.Dimming{Brightness: 80},
+})
+
+// Set a warm-white color temperature (mirek: lower = cooler, higher = warmer).
+_, err = client.UpdateLight(ctx, light.ID, huesdk.LightUpdate{
+	ColorTemperature: &huesdk.LightColorTemperatureUpdate{Mirek: 366},
+})
 ```
 
 ## Security
