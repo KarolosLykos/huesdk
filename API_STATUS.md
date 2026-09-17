@@ -19,9 +19,9 @@ to build this doc; see [Sourcing](#sourcing) below for what changed._
 |---|---|
 | Bridge discovery methods | 3 / 3 (100%) — mDNS, cloud, manual IP |
 | Authentication | Link-button flow implemented (100%) |
-| CLIP v2 resource types with any support | 14 / 45 (~31%) — `bridge`, `light`, `zone`, `room`, `device`, `motion`, `temperature`, `light_level`, `contact`, `button`, `scene`, `grouped_light`, `bridge_home`, `service_group` |
-| Unit test coverage (core package, `go test -cover`) | 89.6% of statements |
-| Unit tests | 129 |
+| CLIP v2 resource types with any support | 15 / 45 (~33%) — `bridge`, `light`, `zone`, `room`, `device`, `motion`, `temperature`, `light_level`, `contact`, `button`, `scene`, `grouped_light`, `bridge_home`, `service_group`, `smart_scene` |
+| Unit test coverage (core package, `go test -cover`) | 89.8% of statements |
+| Unit tests | 137 |
 | Integration tests (require a real bridge, `-tags=integration`) | 5 |
 
 ### Operation coverage (List / Get / Create / Update / Delete)
@@ -32,20 +32,20 @@ below) on every resource that supports mutation. Counts are per the full
 
 | Operation | Supported by the Hue API | Implemented in huesdk |
 |---|---|---|
-| List (`GET` collection) | 45 / 45 (100%) | 14 / 45 (~31%) |
-| Get (`GET` by ID) | 45 / 45 (100%) | 14 / 45 (~31%) |
-| Create (`POST`) | 9 / 45 (20%) — `behavior_instance`, `behavior_script_formula`, `entertainment_configuration`, `geofence_client`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 4 / 9 (~44%) — `zone`, `room`, `scene`, `service_group` |
-| Update (`PUT`) | 41 / 45 (~91%) — all except `bridge_home`, `behavior_script`, `behavior_script_formula`, `matter_fabric` | 12 / 41 (~29%) — `light`, `zone`, `room`, `device`, `motion`, `temperature`, `light_level`, `contact`, `button`, `scene`, `grouped_light`, `service_group` |
-| Delete (`DELETE`) | 12 / 45 (~27%) — `behavior_instance`, `behavior_script_formula`, `device`, `entertainment_configuration`, `geofence_client`, `matter_fabric`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 5 / 12 (~42%) — `zone`, `room`, `device`, `scene`, `service_group` |
-| **Total operations** | **152** | **49 (~32.2%)** |
+| List (`GET` collection) | 45 / 45 (100%) | 15 / 45 (~33%) |
+| Get (`GET` by ID) | 45 / 45 (100%) | 15 / 45 (~33%) |
+| Create (`POST`) | 9 / 45 (20%) — `behavior_instance`, `behavior_script_formula`, `entertainment_configuration`, `geofence_client`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 5 / 9 (~56%) — `zone`, `room`, `scene`, `service_group`, `smart_scene` |
+| Update (`PUT`) | 41 / 45 (~91%) — all except `bridge_home`, `behavior_script`, `behavior_script_formula`, `matter_fabric` | 13 / 41 (~32%) — `light`, `zone`, `room`, `device`, `motion`, `temperature`, `light_level`, `contact`, `button`, `scene`, `grouped_light`, `service_group`, `smart_scene` |
+| Delete (`DELETE`) | 12 / 45 (~27%) — `behavior_instance`, `behavior_script_formula`, `device`, `entertainment_configuration`, `geofence_client`, `matter_fabric`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 6 / 12 (50%) — `zone`, `room`, `device`, `scene`, `service_group`, `smart_scene` |
+| **Total operations** | **152** | **54 (~35.5%)** |
 
 That 152 is every (resource, verb) pair the real API exposes, e.g. `light`
 contributes List+Get+Update (3) but not Create/Delete since individual
 lights are physical devices you can't create or delete over the API. Of
-the fourteen resources huesdk has started, it covers 49 / 50 (98%) of
+the fifteen resources huesdk has started, it covers 54 / 55 (~98.2%) of
 *their* available operations — every one of them is fully covered except
 `bridge`, where only Update is missing (deliberately — see below). The low
-headline number (49/152) reflects that 31 resource types haven't been
+headline number (54/152) reflects that 30 resource types haven't been
 started at all, not that the started ones are shallow. See [Roadmap](README.md#roadmap--non-goals).
 
 `light`'s collection endpoint (`PUT /clip/v2/resource/light`, no ID) is
@@ -87,6 +87,7 @@ uniform across all 45 resources).
 | `grouped_light` | ✅ `GetGroupedLights` | ✅ `GetGroupedLight` | — | ✅ `UpdateGroupedLight` (on, dimming, color, color temperature) | — | ✅ `grouped_light_test.go` | — (not yet exercised in `integration_test.go`) |
 | `bridge_home` | ✅ `GetBridgeHomes` | ✅ `GetBridgeHome` | — | — | — | ✅ `bridge_home_test.go` | — (not yet exercised in `integration_test.go`) |
 | `service_group` | ✅ `GetServiceGroups` | ✅ `GetServiceGroup` | ✅ `CreateServiceGroup` | ✅ `UpdateServiceGroup` | ✅ `DeleteServiceGroup` | ✅ `service_group_test.go` | — (not yet exercised in `integration_test.go`) |
+| `smart_scene` | ✅ `GetSmartScenes` | ✅ `GetSmartScene` | ✅ `CreateSmartScene` | ✅ `UpdateSmartScene`, `RecallSmartScene` (activates/deactivates the schedule) | ✅ `DeleteSmartScene` | ✅ `smart_scene_test.go` | — (not yet exercised in `integration_test.go`) |
 
 `—` means the Hue API itself doesn't expose that operation for the
 resource (e.g. you can't `POST` a new physical light or bridge into
@@ -111,15 +112,11 @@ doesn't yet.
 
 ### Full operation matrix
 
-The other 31 CLIP v2 resource types, grouped by area. None have any Go
+The other 30 CLIP v2 resource types, grouped by area. None have any Go
 type, method, or test coverage yet. `✓` = supported by the Hue API, not
 yet implemented; `—` = not supported by the Hue API for that resource.
-
-**Core lighting & grouping**
-
-| Resource | List | Get | Create | Update | Delete |
-|---|---|---|---|---|---|
-| `smart_scene` | ✓ | ✓ | ✓ | ✓ | ✓ |
+The "Core lighting & grouping" category from earlier revisions of this
+doc is now fully implemented and folded into the table above.
 
 **Sensors & input**
 

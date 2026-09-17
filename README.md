@@ -8,11 +8,12 @@ A Go client library for the [Philips Hue API v2](https://developers.meethue.com/
 
 It currently covers locating a bridge, registering an application via the
 link-button flow, reading bridge and light information, updating lights
-(on/off, brightness, color), full CRUD on zones, rooms, and scenes,
-reading/updating/deleting devices, reading/updating the core sensor types
-(motion, temperature, light level, contact, button), and controlling a
-whole room or zone at once via grouped lights. Most other resource types
-(groups of sensors, and the rest of CLIP v2) aren't implemented yet — see
+(on/off, brightness, color), full CRUD on zones, rooms, scenes, and
+smart scenes (recurring weekly schedules), reading/updating/deleting
+devices, reading/updating the core sensor types (motion, temperature,
+light level, contact, button), and controlling a whole room or zone at
+once via grouped lights. Most other resource types (groups of sensors,
+and the rest of CLIP v2) aren't implemented yet — see
 [Roadmap](#roadmap--non-goals) and
 [API_STATUS.md](API_STATUS.md) for a full breakdown of what's implemented
 and tested.
@@ -244,6 +245,33 @@ _, err = client.RecallScene(ctx, ref.RID, huesdk.SceneRecall{Action: "active"})
 _, err = client.DeleteScene(ctx, ref.RID)
 ```
 
+## Managing Smart Scenes
+
+A smart scene automatically recalls different scenes on a weekly
+schedule (e.g. a "wake up" scene on weekday mornings):
+
+```go
+ref, err := client.CreateSmartScene(ctx, huesdk.SmartSceneCreate{
+	Metadata: huesdk.SceneMetadata{Name: "Weekday Routine"},
+	Group:    huesdk.ResourceRef{RID: room.ID, RType: "room"},
+	WeekTimeslots: []huesdk.SmartSceneDayTimeslots{{
+		Timeslots: []huesdk.SmartSceneTimeslot{{
+			StartTime: huesdk.SmartSceneTimePoint{
+				Kind: "time",
+				Time: &huesdk.SmartSceneClockTime{Hour: 7, Minute: 0},
+			},
+			Target: huesdk.ResourceRef{RID: wakeUpScene.ID, RType: "scene"},
+		}},
+		Recurrence: []string{"monday", "tuesday", "wednesday", "thursday", "friday"},
+	}},
+})
+
+// Turn the weekly schedule on or off.
+_, err = client.RecallSmartScene(ctx, ref.RID, huesdk.SmartSceneRecall{Action: "activate"})
+
+_, err = client.DeleteSmartScene(ctx, ref.RID)
+```
+
 ## Managing Grouped Lights
 
 Every room and zone exposes a `grouped_light` service (listed in its
@@ -326,12 +354,12 @@ the specific "please press the link button" error.
 
 This library currently supports `bridge`, `light`, `zone`, `room`,
 `device`, `motion`, `temperature`, `light_level`, `contact`, `button`,
-`scene`, `grouped_light`, `bridge_home`, and `service_group`. See
-[API_STATUS.md](API_STATUS.md) for the full per-resource, per-operation
-breakdown. Not yet implemented:
+`scene`, `grouped_light`, `bridge_home`, `service_group`, and
+`smart_scene`. See [API_STATUS.md](API_STATUS.md) for the full
+per-resource, per-operation breakdown. Not yet implemented:
 
-- Most other resource types — `smart_scene`, grouped sensor variants, and
-  the rest of CLIP v2's ~31 remaining resource types
+- Most other resource types — grouped sensor variants and the rest of
+  CLIP v2's ~30 remaining resource types
 - The Hue Entertainment streaming API
 - `bridge`'s `PUT` endpoint — deliberately skipped; see
   [API_STATUS.md](API_STATUS.md#implemented) for why
