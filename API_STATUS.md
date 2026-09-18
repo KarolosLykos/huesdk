@@ -125,7 +125,7 @@ uniform across all 45 resources).
 | `motion_area_configuration` | ✅ `GetMotionAreaConfigurations` | ✅ `GetMotionAreaConfiguration` | ✅ `CreateMotionAreaConfiguration` | ✅ `UpdateMotionAreaConfiguration` | ✅ `DeleteMotionAreaConfiguration` | ✅ `motion_area_configuration_test.go` | — (not yet exercised in `integration_test.go`) |
 | `motion_area_candidate` | ✅ `GetMotionAreaCandidates` | ✅ `GetMotionAreaCandidate` | — | deliberately skipped[^content-free-put] | — | ✅ `motion_area_candidate_test.go`[^candidate-partial] | — (not yet exercised in `integration_test.go`) |
 | `entertainment` | ✅ `GetEntertainments` | ✅ `GetEntertainment` | — | deliberately skipped[^content-free-put] | — | ✅ `entertainment_test.go` | — (not yet exercised in `integration_test.go`) |
-| `entertainment_configuration` | ✅ `GetEntertainmentConfigurations` | ✅ `GetEntertainmentConfiguration` | ✅ `CreateEntertainmentConfiguration` | ✅ `UpdateEntertainmentConfiguration`, `StartEntertainmentStream`, `StopEntertainmentStream`[^entertainment-rest-only] | ✅ `DeleteEntertainmentConfiguration` | ✅ `entertainment_configuration_test.go` | — (not yet exercised in `integration_test.go`) |
+| `entertainment_configuration` | ✅ `GetEntertainmentConfigurations` | ✅ `GetEntertainmentConfiguration` | ✅ `CreateEntertainmentConfiguration` | ✅ `UpdateEntertainmentConfiguration`, `StartEntertainmentStream`, `StopEntertainmentStream` | ✅ `DeleteEntertainmentConfiguration` | ✅ `entertainment_configuration_test.go`[^entertainment-streaming] | — (not yet exercised in `integration_test.go`) |
 
 `—` means the Hue API itself doesn't expose that operation for the
 resource (e.g. you can't `POST` a new physical light or bridge into
@@ -161,19 +161,13 @@ doesn't yet.
     and `convenience_area_motion` — checked the same way in the same
     session — are all fully specified.
 
-[^entertainment-rest-only]: `UpdateEntertainmentConfiguration` (and the
-    `StartEntertainmentStream`/`StopEntertainmentStream` wrappers around
-    its `action` field) only perform the CLIP v2 REST-level handshake for
-    a streaming session. They do not open the actual streaming
-    connection: the Hue Entertainment protocol sends real-time color
-    data over a separate DTLS session on UDP port 2100 using a custom
-    binary format, which huesdk does not implement — see
-    [Roadmap](README.md#roadmap--non-goals). Go's standard library has no
-    DTLS support at all and no PSK cipher suites for regular TLS, so this
-    would require a new third-party dependency (`github.com/pion/dtls`
-    being the realistic option) plus a hand-implemented binary streaming
-    protocol — treated as a separate initiative, not a documentation gap
-    to close.
+[^entertainment-streaming]: The real-time streaming transport is unit
+    tested in `entertainment_stream_test.go` against a real local
+    `pion/dtls` PSK server (verifying the handshake and the exact wire
+    format byte-for-byte), not against `entertainment_configuration_test.go`'s
+    httptest-based REST fakes. See
+    [Entertainment Streaming](#entertainment-streaming) below for the
+    full picture, including what's deliberately not covered.
 
 [^light-bulk-put]: Confirmed live against the official reference: `light`
     is the only resource in the entire API whose collection endpoint
@@ -199,6 +193,64 @@ than a distinct resource type.
 `behavior_script_formula`, and `clip` were not present in the community
 spec this doc originally used and were found only by reading the official
 reference directly; see [Sourcing](#sourcing).
+
+## Entertainment Streaming
+
+Beyond the `entertainment_configuration` REST resource (List/Get/Create/
+Update/Delete, covered in the table above), huesdk implements the actual
+real-time streaming transport described in the official
+[Hue Entertainment API guide](https://developers.meethue.com/develop/hue-entertainment/hue-entertainment-api/):
+
+- **`Client.ApplicationID`** (`auth_v1.go`) — `GET /auth/v1`, returning
+  the `hue-application-id` response header. This is the DTLS PSK
+  identity, distinct from the application key used everywhere else in
+  this SDK.
+- **`Client.DialEntertainmentStream`** (`entertainment_stream.go`) —
+  opens the DTLS 1.2 session on UDP port 2100 using
+  `github.com/pion/dtls/v3`, with PSK key exchange
+  (`TLS_PSK_WITH_AES_128_GCM_SHA256`, the only cipher suite the bridge
+  accepts) — the PSK is the client key from `Register`
+  (`RegistrationResult.ClientKey`), decoded from its 32-character hex
+  form to 16 raw bytes.
+- **`EntertainmentStream.Send`** (`entertainment_stream.go`, encoding in
+  `entertainment_stream_protocol.go`) — encodes and sends one "HueStream"
+  v2.0 frame (9-byte protocol name, 2-byte version, sequence/reserved
+  bytes, 1-byte color space, the 36-character configuration UUID, then
+  up to 20 channels × 7 bytes each: 1 channel ID + 3 big-endian `uint16`
+  color components).
+
+### What's tested and how
+
+- The binary frame encoder (`encodeStreamMessage`) is checked byte-for-byte
+  against the exact example frame published in the official API guide —
+  see `TestEncodeStreamMessage_MatchesOfficialExample` in
+  `entertainment_stream_protocol_test.go`.
+- The DTLS handshake and `Send` wiring are verified against a real, local
+  `pion/dtls` PSK server (not a mock) in
+  `TestEntertainmentStream_SendOverRealDTLSConnection` — this proves the
+  PSK callback, identity hint, and cipher-suite selection actually
+  perform a working DTLS 1.2 handshake with the pion/dtls version this
+  SDK depends on, and that `Send` puts the exact expected bytes on the
+  wire.
+- `DialEntertainmentStream` itself (address resolution against the real
+  bridge, port 2100) is **not** exercised by either of the above, since
+  neither can safely bind to a fixed, potentially-privileged port in a
+  unit test. It also isn't yet covered in `integration_test.go`, since
+  validating it needs a bridge with a live `entertainment_configuration`
+  actually in the "active" streaming state, not just a bridge reachable
+  on the network.
+
+### Deliberately out of scope
+
+- **Effect rendering** — sequencing frames into an actual synchronized
+  effect (matching a screen capture, game state, or audio) is
+  application-level logic this SDK doesn't provide, the same way the
+  official EDK's effect-rendering engine is a separate layer on top of
+  its raw streaming API.
+- **Context cancellation mid-handshake** — `pion/dtls`'s
+  `DialWithOptions` (the function `DialEntertainmentStream` calls) has no
+  context-aware variant as of `v3.1.9`. `ctx` only bounds the
+  `ApplicationID` REST call that precedes the DTLS dial.
 
 ## Sourcing
 

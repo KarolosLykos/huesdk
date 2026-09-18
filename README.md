@@ -17,12 +17,10 @@ or zone at once via grouped lights, geofence-based presence clients,
 network/device diagnostics and configuration (Zigbee/Wi-Fi connectivity,
 battery status, firmware update state, bridge geolocation, switch and
 power-output modes), Hue Secure motion-area configuration, automations
-(behavior scripts and instances), and smart-home bridging status
-(HomeKit, Matter). All 45 CLIP v2 resource types have at least List/Get;
-Entertainment configurations can be created and managed too — only the
-underlying real-time DTLS/UDP streaming protocol isn't implemented, so
-you can't yet use huesdk to actually stream color data to lights. See
-[Roadmap](#roadmap--non-goals) and
+(behavior scripts and instances), smart-home bridging status (HomeKit,
+Matter), and real-time Entertainment streaming (DTLS/UDP, for effects
+synced to a screen, game, or music). All 45 CLIP v2 resource types have
+at least List/Get. See [Roadmap](#roadmap--non-goals) and
 [API_STATUS.md](API_STATUS.md) for a full breakdown of what's implemented
 and tested.
 
@@ -342,10 +340,8 @@ groupedLightLevels, err := client.GetGroupedLightLevels(ctx)
 
 An `entertainment_configuration` maps light positions in 3D space to
 streaming channels, for effects synced to a screen, game, or music.
-huesdk manages the configuration itself and the REST-level
-start/stop handshake, but does **not** implement the actual real-time
-streaming protocol (DTLS over UDP) — see
-[Roadmap](#roadmap--non-goals):
+huesdk implements the full flow: the REST resource, the start/stop
+handshake, and the real-time DTLS/UDP streaming connection itself.
 
 ```go
 ref, err := client.CreateEntertainmentConfiguration(ctx, huesdk.EntertainmentConfigurationCreate{
@@ -358,15 +354,58 @@ ref, err := client.CreateEntertainmentConfiguration(ctx, huesdk.EntertainmentCon
 		}},
 	},
 })
-
-// Tells the bridge a client is about to stream — the REST half of the
-// handshake only; you'd still need your own DTLS/UDP client to actually
-// send color data.
-_, err = client.StartEntertainmentStream(ctx, ref.RID)
-_, err = client.StopEntertainmentStream(ctx, ref.RID)
-
-_, err = client.DeleteEntertainmentConfiguration(ctx, ref.RID)
 ```
+
+### Streaming
+
+```go
+// 1. Tell the bridge a client is about to stream, and wait for it to
+//    report the configuration as active.
+_, err = client.StartEntertainmentStream(ctx, ref.RID)
+for {
+	config, err := client.GetEntertainmentConfiguration(ctx, ref.RID)
+	if err != nil || config.Status == "active" {
+		break
+	}
+	time.Sleep(100 * time.Millisecond)
+}
+
+// 2. Open the DTLS session. clientKey is the RegistrationResult.ClientKey
+//    from Register — save it alongside the application key; the bridge
+//    cannot re-issue a lost one.
+stream, err := client.DialEntertainmentStream(ctx, clientKey)
+if err != nil {
+	log.Fatal(err)
+}
+defer stream.Close()
+
+// 3. Stream frames continuously (50-60Hz recommended) for as long as
+//    you're playing effects. The bridge times out the session after 10s
+//    of no frames, and UDP delivery isn't guaranteed, so repeating
+//    unchanged frames is normal, not wasteful.
+ticker := time.NewTicker(20 * time.Millisecond)
+defer ticker.Stop()
+for range ticker.C {
+	err := stream.Send(ref.RID, huesdk.EntertainmentColorSpaceRGB, []huesdk.EntertainmentChannelColor{
+		{ChannelID: 0, C1: 0xffff, C2: 0x0000, C3: 0x0000}, // channel 0: red
+	})
+	if err != nil {
+		log.Println(err)
+		break
+	}
+}
+
+// 4. Clean up.
+stream.Close()
+_, err = client.StopEntertainmentStream(ctx, ref.RID)
+```
+
+huesdk does not implement anything above the raw streaming
+transport — no effect rendering, easing, or spatial mapping engine (that's
+what the official EDK's effect engine is for). See
+[API_STATUS.md](API_STATUS.md#entertainment-streaming) for protocol
+details and what's deliberately out of scope (e.g. context cancellation
+mid-handshake).
 
 ## Hue Secure Motion Areas
 
@@ -516,18 +555,21 @@ the specific "please press the link button" error.
 This library supports all 45 CLIP v2 resource types with at least
 List/Get, covering lighting, grouping, scenes, sensors (including Hue
 Secure area-motion), devices, network/diagnostic resources,
-entertainment configuration, automations, and Matter/HomeKit bridging
-status. See [API_STATUS.md](API_STATUS.md) for the full per-resource,
-per-operation breakdown. Not yet implemented:
+entertainment configuration and real-time streaming, automations, and
+Matter/HomeKit bridging status. See [API_STATUS.md](API_STATUS.md) for
+the full per-resource, per-operation breakdown. Deliberately out of
+scope:
 
-- **The Hue Entertainment streaming protocol itself** (real-time
-  DTLS/UDP on port 2100, with a custom binary frame format) — as opposed
-  to the `entertainment_configuration` CLIP v2 REST resource, which is
-  fully implemented (create/read/update/delete, plus the REST-level
-  start/stop handshake). Go's standard library has no DTLS support and
-  no PSK cipher suites, so this needs a new third-party dependency
-  (`github.com/pion/dtls` being the realistic option) and is treated as
-  a separate initiative, not a small addition.
+- Light-effect rendering, easing, or spatial-mapping logic on top of the
+  raw Entertainment stream — huesdk gives you `Send(channelID, color)` at
+  the transport level; sequencing frames into an actual effect (matching
+  a screen capture, a game, or music) is your application's job, same as
+  the official EDK's effect engine is a separate layer on top of the raw
+  API
+- Context cancellation mid-DTLS-handshake in `DialEntertainmentStream` —
+  `pion/dtls`'s `DialWithOptions` has no context-aware variant as of the
+  version this SDK depends on; `ctx` only bounds the `ApplicationID`
+  lookup that precedes it
 - A handful of `PUT` endpoints (`bridge`, `tamper`, `bell_button`,
   `relative_rotary`, `device_power`, `zgp_connectivity`,
   `wifi_connectivity`, `device_software_update`, `clip`,
