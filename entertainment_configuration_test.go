@@ -77,7 +77,7 @@ func TestCreateEntertainmentConfiguration_Success(t *testing.T) {
 		ConfigurationType: "screen",
 		Locations: EntertainmentLocations{
 			ServiceLocations: []EntertainmentServiceLocation{{
-				Service:   ResourceRef{RID: "light-1", RType: "light"},
+				Service:   ResourceRef{RID: "entertainment-1", RType: "entertainment"},
 				Positions: []Position{{X: 0, Y: 1, Z: 0}},
 			}},
 		},

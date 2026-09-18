@@ -219,6 +219,16 @@ real-time streaming transport described in the official
   up to 20 channels × 7 bytes each: 1 channel ID + 3 big-endian `uint16`
   color components).
 
+`EntertainmentServiceLocation.Service` and `EntertainmentChannelMember.Service`
+must reference the light's `entertainment` resource (`RType: "entertainment"`,
+from `GetEntertainments`), not the `light` resource itself — confirmed
+against a real bridge after `RType: "light"` (a plausible but incorrect
+reading of the REST schema, which doesn't distinguish the two at the
+type level) produced "Unable to verify Entertainment Configuration
+locations" on `CreateEntertainmentConfiguration`. See the
+entertainment-streaming example for the Owner-based correlation needed to
+find each light's entertainment resource.
+
 ### What's tested and how
 
 - The binary frame encoder (`encodeStreamMessage`) is checked byte-for-byte

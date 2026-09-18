@@ -73,6 +73,12 @@ func run() error {
 		fmt.Printf("  - %s (%s): %s\n", l.Metadata.Name, l.ID, state)
 	}
 
+	ent, err := client.GetEntertainments(ctx)
+	if err != nil {
+		return fmt.Errorf("get entertainments: %w", err)
+	}
+
+	fmt.Println(ent)
 	return nil
 }
 

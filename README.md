@@ -344,12 +344,16 @@ huesdk implements the full flow: the REST resource, the start/stop
 handshake, and the real-time DTLS/UDP streaming connection itself.
 
 ```go
+// Service must reference the light's "entertainment" resource, not the
+// light resource itself — find it by matching Owner.RID (the owning
+// device) between GetLights and GetEntertainments; only devices with a
+// renderer-capable entertainment resource support streaming.
 ref, err := client.CreateEntertainmentConfiguration(ctx, huesdk.EntertainmentConfigurationCreate{
 	Metadata:          huesdk.EntertainmentMetadata{Name: "Living Room TV"},
 	ConfigurationType: "screen",
 	Locations: huesdk.EntertainmentLocations{
 		ServiceLocations: []huesdk.EntertainmentServiceLocation{{
-			Service:   huesdk.ResourceRef{RID: light.ID, RType: "light"},
+			Service:   huesdk.ResourceRef{RID: entertainment.ID, RType: "entertainment"},
 			Positions: []huesdk.Position{{X: 0, Y: 1, Z: 0}},
 		}},
 	},
@@ -410,7 +414,11 @@ mid-handshake).
 See [`examples/entertainment-streaming`](examples/entertainment-streaming)
 for a complete, runnable version of this flow, from bridge discovery
 through registration, finding entertainment-capable lights, and streaming
-frames until Ctrl+C.
+a color pulse around the hue wheel until Ctrl+C, which restores each
+light's pre-stream state and deletes the entertainment_configuration it
+created. A hard kill (SIGKILL, or many debuggers' "stop" button) can't be
+caught by any Go program and skips that cleanup — recover with
+`go run ./examples/entertainment-streaming -cleanup [bridge-ip]`.
 
 ## Hue Secure Motion Areas
 

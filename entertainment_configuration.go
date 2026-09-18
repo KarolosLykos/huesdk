@@ -22,8 +22,9 @@ type Position struct {
 	Z float64 `json:"z"`
 }
 
-// EntertainmentChannelMember references one segment of a light service
-// contributing to an entertainment channel.
+// EntertainmentChannelMember references one segment of an entertainment
+// service (RType "entertainment" — see Entertainment, not the light
+// service itself) contributing to an entertainment channel.
 type EntertainmentChannelMember struct {
 	Service ResourceRef `json:"service"`
 	Index   int         `json:"index"`
@@ -38,8 +39,17 @@ type EntertainmentChannel struct {
 	Members   []EntertainmentChannelMember `json:"members"`
 }
 
-// EntertainmentServiceLocation places a light service at one or two 3D
-// positions (two for a light strip spanning a range).
+// EntertainmentServiceLocation places one light's entertainment service
+// at one or two 3D positions (two for a light strip spanning a range).
+//
+// Service must reference the light's "entertainment" resource (RType
+// "entertainment", RID from Entertainment.ID — see GetEntertainments),
+// not the light resource itself (RType "light"): the bridge rejects
+// entertainment_configuration creation with "Unable to verify
+// Entertainment Configuration locations" otherwise. Only lights whose
+// owning device has a renderer-capable entertainment resource support
+// streaming; correlate Light.Owner.RID with Entertainment.Owner.RID to
+// find them (see the entertainment-streaming example).
 type EntertainmentServiceLocation struct {
 	Service ResourceRef `json:"service"`
 	// Position is nil unless the bridge has computed an average/primary
@@ -49,7 +59,7 @@ type EntertainmentServiceLocation struct {
 	EqualizationFactor float64    `json:"equalization_factor,omitempty"`
 }
 
-// EntertainmentLocations places every light service used by an
+// EntertainmentLocations places every entertainment service used by an
 // entertainment configuration in 3D space.
 type EntertainmentLocations struct {
 	ServiceLocations []EntertainmentServiceLocation `json:"service_locations"`
