@@ -137,12 +137,17 @@ doesn't yet.
     there is no actual mutable state on this resource. An `UpdateBridge`
     method would compile and round-trip successfully but change nothing,
     so it's intentionally not implemented rather than shipped as a
-    misleading no-op.
+    misleading no-op. Re-checked live on 2026-09-18: unchanged.
 
 [^content-free-put]: Same situation as `bridge` ([^bridge-put]): the
     official reference shows this resource's item PUT body accepting
     only an `id`/`type` re-assertion, no real mutable fields, so no
-    Update method is implemented.
+    Update method is implemented. Re-checked live on 2026-09-18 for all
+    10 resources this footnote covers (`tamper`, `bell_button`,
+    `relative_rotary`, `device_power`, `zgp_connectivity`,
+    `wifi_connectivity`, `device_software_update`, `clip`,
+    `motion_area_candidate`, `entertainment`): every one is still
+    exactly `id`/`type`, unchanged.
 
 [^formula-restricted]: Per the official reference's own description:
     "Formula creation is currently restricted." `CreateBehaviorScriptFormula`
@@ -176,7 +181,19 @@ doesn't yet.
     own `id`) to update several lights in one request. Every other
     resource's collection endpoint is GET-only (or GET+POST for the 10
     creatable resources) — this is unique to `light` and was missed by
-    the community spec this doc originally relied on.
+    the community spec this doc originally relied on. Re-checked live on
+    2026-09-18: the bulk endpoint's per-light schema is still identical
+    field-for-field to the per-ID `PUT /light/{id}` schema `UpdateLight`
+    already implements (`metadata`, `on`, `dimming`(_delta), `color`,
+    `color_temperature`(_delta), `dynamics`, `alert`, `signaling`,
+    `gradient`, `effects`/`effects_v2`/`timed_effects`, `powerup`,
+    `content_configuration`) — no change since last checked. `UpdateLight`
+    itself only models a subset of that per-ID schema (on, dimming,
+    color, color temperature — the common case, per its own doc
+    comment); the bulk variant remains unimplemented as a deliberate
+    scope decision, not a documentation gap: it's a request-batching
+    optimization over the same per-light fields `UpdateLight` already
+    exposes one call at a time, not a distinct capability.
 
 ### Full operation matrix
 
