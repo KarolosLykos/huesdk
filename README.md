@@ -407,6 +407,11 @@ what the official EDK's effect engine is for). See
 details and what's deliberately out of scope (e.g. context cancellation
 mid-handshake).
 
+See [`examples/entertainment-streaming`](examples/entertainment-streaming)
+for a complete, runnable version of this flow, from bridge discovery
+through registration, finding entertainment-capable lights, and streaming
+frames until Ctrl+C.
+
 ## Hue Secure Motion Areas
 
 A `motion_area_configuration` groups one or more cameras (`Participants`)

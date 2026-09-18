@@ -159,11 +159,11 @@ func (c *Client) DeleteEntertainmentConfiguration(ctx context.Context, id string
 // real-time streaming session for this entertainment configuration.
 //
 // This performs only the REST-level handshake (PUT .../entertainment_configuration/{id}
-// with {"action":"start"}). It does not open the actual streaming
-// connection: the Hue Entertainment protocol streams color data over a
-// separate DTLS session on UDP port 2100 using a custom binary format,
-// which huesdk does not implement. Call StopEntertainmentStream when
-// done, whether or not you go on to stream.
+// with {"action":"start"}); it does not itself open the DTLS streaming
+// connection. Wait for the configuration's Status to become "active"
+// (poll GetEntertainmentConfiguration), then call
+// Client.DialEntertainmentStream. Call StopEntertainmentStream when done,
+// whether or not you went on to stream.
 func (c *Client) StartEntertainmentStream(ctx context.Context, id string) (ResourceRef, error) {
 	return c.UpdateEntertainmentConfiguration(ctx, id, EntertainmentConfigurationUpdate{Action: "start"})
 }

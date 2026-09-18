@@ -29,10 +29,10 @@ func main() {
 }
 
 func run() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
+	discoverCtx, discoverCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer discoverCancel()
 
-	addr, err := findBridge(ctx)
+	addr, err := findBridge(discoverCtx)
 	if err != nil {
 		return fmt.Errorf("find bridge: %w", err)
 	}
@@ -40,12 +40,17 @@ func run() error {
 
 	client := huesdk.New(addr)
 
+	// Register applies its own default 60s timeout internally, so it gets
+	// its own context rather than sharing discoverCtx's budget.
 	fmt.Println("press the link button on your Hue Bridge now...")
-	result, err := client.Register(ctx, "huesdk-example", "getting-started")
+	result, err := client.Register(context.Background(), "huesdk-example", "getting-started")
 	if err != nil {
 		return fmt.Errorf("register: %w", err)
 	}
 	fmt.Printf("registered application key: %s\n", result.Username)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
 
 	bridges, err := client.GetBridges(ctx)
 	if err != nil {
