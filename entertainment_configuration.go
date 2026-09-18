@@ -75,7 +75,6 @@ type EntertainmentConfiguration struct {
 	ID       string                `json:"id"`
 	IDV1     string                `json:"id_v1,omitempty"`
 	Metadata EntertainmentMetadata `json:"metadata"`
-	Name     string                `json:"name,omitempty"`
 	// ConfigurationType is one of: screen, monitor, music, 3dspace,
 	// other.
 	ConfigurationType string `json:"configuration_type"`

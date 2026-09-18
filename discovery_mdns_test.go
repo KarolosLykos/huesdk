@@ -130,3 +130,15 @@ func TestDiscoverMDNS_DrainsBufferedEntriesAfterQueryReturns(t *testing.T) {
 		t.Errorf("bridges = %+v, want a single entry with IP 10.0.0.5", bridges)
 	}
 }
+
+func TestEntryToDiscoveredBridge_DefaultsPortTo443(t *testing.T) {
+	entry := &mdns.ServiceEntry{Name: "no-port._hue._tcp.local.", AddrV4: net.ParseIP("192.168.1.60")}
+
+	bridge, ok := entryToDiscoveredBridge(entry)
+	if !ok {
+		t.Fatal("entryToDiscoveredBridge() ok = false, want true")
+	}
+	if bridge.Port != 443 {
+		t.Errorf("bridge.Port = %d, want 443 (default per DiscoveredBridge.Port's documented contract)", bridge.Port)
+	}
+}

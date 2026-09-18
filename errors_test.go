@@ -124,3 +124,18 @@ func TestDecodeEnvelope_MalformedJSON(t *testing.T) {
 		t.Fatal("errors.As() unexpectedly matched *APIError for malformed JSON")
 	}
 }
+
+func TestDecodeEnvelope_MalformedJSONWithNon2xxStatus(t *testing.T) {
+	_, err := decodeEnvelope[struct{}](strings.NewReader("<html>gateway error</html>"), 502)
+	if err == nil {
+		t.Fatal("decodeEnvelope() error = nil, want error")
+	}
+
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("errors.As() found no *APIError in %v, want the status code preserved", err)
+	}
+	if apiErr.StatusCode != 502 {
+		t.Errorf("apiErr.StatusCode = %d, want 502", apiErr.StatusCode)
+	}
+}

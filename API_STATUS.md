@@ -20,8 +20,8 @@ to build this doc; see [Sourcing](#sourcing) below for what changed._
 | Bridge discovery methods | 3 / 3 (100%) — mDNS, cloud, manual IP |
 | Authentication | Link-button flow implemented (100%) |
 | CLIP v2 resource types with any support | 45 / 45 (100%) — every CLIP v2 resource type has at least List/Get; see [Implemented](#implemented) |
-| Unit test coverage (core package, `go test -cover`) | 85.5% of statements |
-| Unit tests | 262 |
+| Unit test coverage (core package, `go test -cover`) | 85.0% of statements |
+| Unit tests | 279 |
 | Integration tests (require a real bridge, `-tags=integration`) | 5 |
 
 ### Operation coverage (List / Get / Create / Update / Delete)

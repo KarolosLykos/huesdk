@@ -208,3 +208,15 @@ func TestRegister_DefaultsAppliedWithNoOptions(t *testing.T) {
 		t.Fatal("Register() with zero-value options did not complete in time")
 	}
 }
+
+func TestRegister_NonPositiveIntervalReturnsError(t *testing.T) {
+	addr, _, closeFn := newAuthTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`[{"error":{"type":101,"address":"/","description":"link button not pressed"}}]`))
+	})
+	defer closeFn()
+
+	_, err := Register(context.Background(), addr, "my-app", "my-device", WithRegisterInterval(0))
+	if err == nil {
+		t.Fatal("Register() error = nil, want error for a non-positive interval")
+	}
+}

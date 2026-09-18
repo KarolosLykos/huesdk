@@ -2,6 +2,7 @@ package huesdk
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -100,6 +101,25 @@ func TestDoJSON_NonJSONBody(t *testing.T) {
 	_, err := doJSON[struct{}](context.Background(), c, http.MethodGet, "/clip/v2/resource/light", nil)
 	if err == nil {
 		t.Fatal("doJSON() error = nil, want error for malformed JSON body")
+	}
+}
+
+func TestDoJSON_NonJSONBodyWithNon2xxStatusPreservesStatusCode(t *testing.T) {
+	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Write([]byte("<html>unauthorized</html>"))
+	})
+
+	_, err := doJSON[struct{}](context.Background(), c, http.MethodGet, "/clip/v2/resource/light", nil)
+	if err == nil {
+		t.Fatal("doJSON() error = nil, want error for non-JSON 401 body")
+	}
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("errors.As() found no *APIError in %v, want the status code preserved", err)
+	}
+	if apiErr.StatusCode != http.StatusUnauthorized {
+		t.Errorf("apiErr.StatusCode = %d, want %d", apiErr.StatusCode, http.StatusUnauthorized)
 	}
 }
 

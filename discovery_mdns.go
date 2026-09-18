@@ -99,5 +99,9 @@ func entryToDiscoveredBridge(entry *mdns.ServiceEntry) (DiscoveredBridge, bool) 
 	default:
 		return DiscoveredBridge{}, false
 	}
-	return DiscoveredBridge{ID: entry.Name, IP: ip, Port: entry.Port}, true
+	port := entry.Port
+	if port == 0 {
+		port = 443
+	}
+	return DiscoveredBridge{ID: entry.Name, IP: ip, Port: port}, true
 }

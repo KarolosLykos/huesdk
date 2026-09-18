@@ -68,6 +68,9 @@ type envelope[T any] struct {
 func decodeEnvelope[T any](r io.Reader, statusCode int) (envelope[T], error) {
 	var env envelope[T]
 	if err := json.NewDecoder(r).Decode(&env); err != nil {
+		if statusCode < 200 || statusCode >= 300 {
+			return envelope[T]{}, fmt.Errorf("huesdk: decode response: %w", &APIError{StatusCode: statusCode})
+		}
 		return envelope[T]{}, fmt.Errorf("huesdk: decode response: %w", err)
 	}
 	if len(env.Errors) > 0 {

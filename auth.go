@@ -150,6 +150,9 @@ func registerPoll(ctx context.Context, hc *http.Client, addr, appName, deviceNam
 	for _, opt := range opts {
 		opt(&cfg)
 	}
+	if cfg.interval <= 0 {
+		return nil, fmt.Errorf("huesdk: register interval must be positive, got %s", cfg.interval)
+	}
 
 	ctx, cancel := context.WithTimeout(ctx, cfg.timeout)
 	defer cancel()
@@ -168,6 +171,9 @@ func registerPoll(ctx context.Context, hc *http.Client, addr, appName, deviceNam
 
 		select {
 		case <-ctx.Done():
+			if ctx.Err() == context.Canceled {
+				return nil, fmt.Errorf("huesdk: registration canceled waiting for link button: %w", ctx.Err())
+			}
 			return nil, fmt.Errorf("huesdk: registration timed out waiting for link button: %w", err)
 		case <-ticker.C:
 		}
