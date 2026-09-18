@@ -22,7 +22,7 @@ to build this doc; see [Sourcing](#sourcing) below for what changed._
 | CLIP v2 resource types with any support | 45 / 45 (100%) — every CLIP v2 resource type has at least List/Get; see [Implemented](#implemented) |
 | Unit test coverage (core package, `go test -cover`) | 85.0% of statements |
 | Unit tests | 279 |
-| Integration tests (require a real bridge, `-tags=integration`) | 5 |
+| Integration tests (require a real bridge, `-tags=integration`) | 6 top-level, plus 41 read-only per-resource subtests under `TestIntegration_AllResources` (see [Resources](#implemented)) |
 
 ### Operation coverage (List / Get / Create / Update / Delete)
 
@@ -82,50 +82,50 @@ uniform across all 45 resources).
 | Resource | List | Get | Create | Update | Delete | Unit tested | Integration tested |
 |---|---|---|---|---|---|---|---|
 | `bridge` | ✅ `GetBridges` | ✅ `GetBridge` | — | deliberately skipped[^bridge-put] | — | ✅ `bridge_test.go` | ✅ `TestIntegration_GetBridges` |
-| `light` | ✅ `GetLights` | ✅ `GetLight` | — | ✅ `UpdateLight` (on, dimming, color, color temperature; per-ID only, not the collection's bulk-update variant[^light-bulk-put]) | — | ✅ `light_test.go` | — (not yet exercised in `integration_test.go`) |
-| `zone` | ✅ `GetZones` | ✅ `GetZone` | ✅ `CreateZone` | ✅ `UpdateZone` | ✅ `DeleteZone` | ✅ `zone_test.go` | — (not yet exercised in `integration_test.go`) |
-| `device` | ✅ `GetDevices` | ✅ `GetDevice` | — | ✅ `UpdateDevice` (metadata, identify) | ✅ `DeleteDevice` | ✅ `device_test.go` | — (not yet exercised in `integration_test.go`) |
-| `room` | ✅ `GetRooms` | ✅ `GetRoom` | ✅ `CreateRoom` | ✅ `UpdateRoom` | ✅ `DeleteRoom` | ✅ `room_test.go` | — (not yet exercised in `integration_test.go`) |
-| `motion` | ✅ `GetMotionSensors` | ✅ `GetMotionSensor` | — | ✅ `UpdateMotionSensor` (enabled, sensitivity) | — | ✅ `motion_test.go` | — (not yet exercised in `integration_test.go`) |
-| `temperature` | ✅ `GetTemperatureSensors` | ✅ `GetTemperatureSensor` | — | ✅ `UpdateTemperatureSensor` (enabled) | — | ✅ `temperature_test.go` | — (not yet exercised in `integration_test.go`) |
-| `light_level` | ✅ `GetLightLevelSensors` | ✅ `GetLightLevelSensor` | — | ✅ `UpdateLightLevelSensor` (enabled) | — | ✅ `light_level_test.go` | — (not yet exercised in `integration_test.go`) |
-| `contact` | ✅ `GetContactSensors` | ✅ `GetContactSensor` | — | ✅ `UpdateContactSensor` (enabled) | — | ✅ `contact_test.go` | — (not yet exercised in `integration_test.go`) |
-| `button` | ✅ `GetButtons` | ✅ `GetButton` | — | ✅ `UpdateButton` (control ID, repeat interval) | — | ✅ `button_test.go` | — (not yet exercised in `integration_test.go`) |
-| `scene` | ✅ `GetScenes` | ✅ `GetScene` | ✅ `CreateScene` | ✅ `UpdateScene`, `RecallScene` (activates the scene) | ✅ `DeleteScene` | ✅ `scene_test.go` | — (not yet exercised in `integration_test.go`) |
-| `grouped_light` | ✅ `GetGroupedLights` | ✅ `GetGroupedLight` | — | ✅ `UpdateGroupedLight` (on, dimming, color, color temperature) | — | ✅ `grouped_light_test.go` | — (not yet exercised in `integration_test.go`) |
-| `bridge_home` | ✅ `GetBridgeHomes` | ✅ `GetBridgeHome` | — | — | — | ✅ `bridge_home_test.go` | — (not yet exercised in `integration_test.go`) |
-| `service_group` | ✅ `GetServiceGroups` | ✅ `GetServiceGroup` | ✅ `CreateServiceGroup` | ✅ `UpdateServiceGroup` | ✅ `DeleteServiceGroup` | ✅ `service_group_test.go` | — (not yet exercised in `integration_test.go`) |
-| `smart_scene` | ✅ `GetSmartScenes` | ✅ `GetSmartScene` | ✅ `CreateSmartScene` | ✅ `UpdateSmartScene`, `RecallSmartScene` (activates/deactivates the schedule) | ✅ `DeleteSmartScene` | ✅ `smart_scene_test.go` | — (not yet exercised in `integration_test.go`) |
-| `tamper` | ✅ `GetTampers` | ✅ `GetTamper` | — | deliberately skipped[^content-free-put] | — | ✅ `tamper_test.go` | — (not yet exercised in `integration_test.go`) |
-| `bell_button` | ✅ `GetBellButtons` | ✅ `GetBellButton` | — | deliberately skipped[^content-free-put] | — | ✅ `bell_button_test.go` | — (not yet exercised in `integration_test.go`) |
-| `relative_rotary` | ✅ `GetRelativeRotaries` | ✅ `GetRelativeRotary` | — | deliberately skipped[^content-free-put] | — | ✅ `relative_rotary_test.go` | — (not yet exercised in `integration_test.go`) |
-| `grouped_motion` | ✅ `GetGroupedMotions` | ✅ `GetGroupedMotion` | — | ✅ `UpdateGroupedMotion` (enabled) | — | ✅ `grouped_motion_test.go` | — (not yet exercised in `integration_test.go`) |
-| `grouped_light_level` | ✅ `GetGroupedLightLevels` | ✅ `GetGroupedLightLevel` | — | ✅ `UpdateGroupedLightLevel` (enabled) | — | ✅ `grouped_light_level_test.go` | — (not yet exercised in `integration_test.go`) |
-| `camera_motion` | ✅ `GetCameraMotions` | ✅ `GetCameraMotion` | — | ✅ `UpdateCameraMotion` (enabled, sensitivity) | — | ✅ `camera_motion_test.go` | — (not yet exercised in `integration_test.go`) |
-| `device_power` | ✅ `GetDevicePowers` | ✅ `GetDevicePower` | — | deliberately skipped[^content-free-put] | — | ✅ `device_power_test.go` | — (not yet exercised in `integration_test.go`) |
-| `zgp_connectivity` | ✅ `GetZgpConnectivities` | ✅ `GetZgpConnectivity` | — | deliberately skipped[^content-free-put] | — | ✅ `zgp_connectivity_test.go` | — (not yet exercised in `integration_test.go`) |
-| `wifi_connectivity` | ✅ `GetWifiConnectivities` | ✅ `GetWifiConnectivity` | — | deliberately skipped[^content-free-put] | — | ✅ `wifi_connectivity_test.go` | — (not yet exercised in `integration_test.go`) |
-| `device_software_update` | ✅ `GetDeviceSoftwareUpdates` | ✅ `GetDeviceSoftwareUpdate` | — | deliberately skipped[^content-free-put] | — | ✅ `device_software_update_test.go` | — (not yet exercised in `integration_test.go`) |
-| `clip` | ✅ `GetClipResources` | ✅ `GetClipResource` | — | deliberately skipped[^content-free-put] | — | ✅ `clip_test.go` | — (not yet exercised in `integration_test.go`) |
-| `zigbee_connectivity` | ✅ `GetZigbeeConnectivities` | ✅ `GetZigbeeConnectivity` | — | ✅ `UpdateZigbeeConnectivity` (channel) | — | ✅ `zigbee_connectivity_test.go` | — (not yet exercised in `integration_test.go`) |
-| `zigbee_device_discovery` | ✅ `GetZigbeeDeviceDiscoveries` | ✅ `GetZigbeeDeviceDiscovery` | — | ✅ `SearchForZigbeeDevices` (starts Zigbee commissioning) | — | ✅ `zigbee_device_discovery_test.go` | — (not yet exercised in `integration_test.go`) |
-| `geolocation` | ✅ `GetGeolocations` | ✅ `GetGeolocation` | — | ✅ `UpdateGeolocation` (latitude, longitude) | — | ✅ `geolocation_test.go` | — (not yet exercised in `integration_test.go`) |
-| `switch_input_configuration` | ✅ `GetSwitchInputConfigurations` | ✅ `GetSwitchInputConfiguration` | — | ✅ `UpdateSwitchInputConfiguration` (switch mode) | — | ✅ `switch_input_configuration_test.go` | — (not yet exercised in `integration_test.go`) |
-| `power_output_configuration` | ✅ `GetPowerOutputConfigurations` | ✅ `GetPowerOutputConfiguration` | — | ✅ `UpdatePowerOutputConfiguration` (output mode) | — | ✅ `power_output_configuration_test.go` | — (not yet exercised in `integration_test.go`) |
-| `geofence_client` | ✅ `GetGeofenceClients` | ✅ `GetGeofenceClient` | ✅ `CreateGeofenceClient` | ✅ `UpdateGeofenceClient` | ✅ `DeleteGeofenceClient` | ✅ `geofence_client_test.go` | — (not yet exercised in `integration_test.go`) |
-| `homekit` | ✅ `GetHomekits` | ✅ `GetHomekit` | — | ✅ `ResetHomekit` | — | ✅ `homekit_test.go` | — (not yet exercised in `integration_test.go`) |
-| `matter` | ✅ `GetMatters` | ✅ `GetMatter` | — | ✅ `ResetMatter` | — | ✅ `matter_test.go` | — (not yet exercised in `integration_test.go`) |
-| `matter_fabric` | ✅ `GetMatterFabrics` | ✅ `GetMatterFabric` | — | — | ✅ `DeleteMatterFabric` | ✅ `matter_fabric_test.go` | — (not yet exercised in `integration_test.go`) |
-| `speaker` | ✅ `GetSpeakers` | ✅ `GetSpeaker` | — | ✅ `UpdateSpeaker` (alarm, chime, alert, mute) | — | ✅ `speaker_test.go` | — (not yet exercised in `integration_test.go`) |
-| `behavior_script` | ✅ `GetBehaviorScripts` | ✅ `GetBehaviorScript` | — | — | — | ✅ `behavior_script_test.go` | — (not yet exercised in `integration_test.go`) |
-| `behavior_script_formula` | ✅ `GetBehaviorScriptFormulas` | ✅ `GetBehaviorScriptFormula` | ✅ `CreateBehaviorScriptFormula`[^formula-restricted] | — | ✅ `DeleteBehaviorScriptFormula` | ✅ `behavior_script_formula_test.go` | — (not yet exercised in `integration_test.go`) |
-| `behavior_instance` | ✅ `GetBehaviorInstances` | ✅ `GetBehaviorInstance` | ✅ `CreateBehaviorInstance` | ✅ `UpdateBehaviorInstance` | ✅ `DeleteBehaviorInstance` | ✅ `behavior_instance_test.go` | — (not yet exercised in `integration_test.go`) |
-| `security_area_motion` | ✅ `GetSecurityAreaMotions` | ✅ `GetSecurityAreaMotion` | — | ✅ `UpdateSecurityAreaMotion` (enabled, sensitivity) | — | ✅ `security_area_motion_test.go` | — (not yet exercised in `integration_test.go`) |
-| `convenience_area_motion` | ✅ `GetConvenienceAreaMotions` | ✅ `GetConvenienceAreaMotion` | — | ✅ `UpdateConvenienceAreaMotion` (enabled, sensitivity) | — | ✅ `convenience_area_motion_test.go` | — (not yet exercised in `integration_test.go`) |
-| `motion_area_configuration` | ✅ `GetMotionAreaConfigurations` | ✅ `GetMotionAreaConfiguration` | ✅ `CreateMotionAreaConfiguration` | ✅ `UpdateMotionAreaConfiguration` | ✅ `DeleteMotionAreaConfiguration` | ✅ `motion_area_configuration_test.go` | — (not yet exercised in `integration_test.go`) |
-| `motion_area_candidate` | ✅ `GetMotionAreaCandidates` | ✅ `GetMotionAreaCandidate` | — | deliberately skipped[^content-free-put] | — | ✅ `motion_area_candidate_test.go`[^candidate-partial] | — (not yet exercised in `integration_test.go`) |
-| `entertainment` | ✅ `GetEntertainments` | ✅ `GetEntertainment` | — | deliberately skipped[^content-free-put] | — | ✅ `entertainment_test.go` | — (not yet exercised in `integration_test.go`) |
-| `entertainment_configuration` | ✅ `GetEntertainmentConfigurations` | ✅ `GetEntertainmentConfiguration` | ✅ `CreateEntertainmentConfiguration` | ✅ `UpdateEntertainmentConfiguration`, `StartEntertainmentStream`, `StopEntertainmentStream` | ✅ `DeleteEntertainmentConfiguration` | ✅ `entertainment_configuration_test.go`[^entertainment-streaming] | — (not yet exercised in `integration_test.go`) |
+| `light` | ✅ `GetLights` | ✅ `GetLight` | — | ✅ `UpdateLight` (on, dimming, color, color temperature; per-ID only, not the collection's bulk-update variant[^light-bulk-put]) | — | ✅ `light_test.go` | ✅ `TestIntegration_GetLights` |
+| `zone` | ✅ `GetZones` | ✅ `GetZone` | ✅ `CreateZone` | ✅ `UpdateZone` | ✅ `DeleteZone` | ✅ `zone_test.go` | ✅ `TestIntegration_AllResources/Zones` |
+| `device` | ✅ `GetDevices` | ✅ `GetDevice` | — | ✅ `UpdateDevice` (metadata, identify) | ✅ `DeleteDevice` | ✅ `device_test.go` | ✅ `TestIntegration_AllResources/Devices` |
+| `room` | ✅ `GetRooms` | ✅ `GetRoom` | ✅ `CreateRoom` | ✅ `UpdateRoom` | ✅ `DeleteRoom` | ✅ `room_test.go` | ✅ `TestIntegration_AllResources/Rooms` |
+| `motion` | ✅ `GetMotionSensors` | ✅ `GetMotionSensor` | — | ✅ `UpdateMotionSensor` (enabled, sensitivity) | — | ✅ `motion_test.go` | ✅ `TestIntegration_AllResources/MotionSensors` |
+| `temperature` | ✅ `GetTemperatureSensors` | ✅ `GetTemperatureSensor` | — | ✅ `UpdateTemperatureSensor` (enabled) | — | ✅ `temperature_test.go` | ✅ `TestIntegration_AllResources/TemperatureSensors` |
+| `light_level` | ✅ `GetLightLevelSensors` | ✅ `GetLightLevelSensor` | — | ✅ `UpdateLightLevelSensor` (enabled) | — | ✅ `light_level_test.go` | ✅ `TestIntegration_AllResources/LightLevelSensors` |
+| `contact` | ✅ `GetContactSensors` | ✅ `GetContactSensor` | — | ✅ `UpdateContactSensor` (enabled) | — | ✅ `contact_test.go` | ✅ `TestIntegration_AllResources/ContactSensors` |
+| `button` | ✅ `GetButtons` | ✅ `GetButton` | — | ✅ `UpdateButton` (control ID, repeat interval) | — | ✅ `button_test.go` | ✅ `TestIntegration_AllResources/Buttons` |
+| `scene` | ✅ `GetScenes` | ✅ `GetScene` | ✅ `CreateScene` | ✅ `UpdateScene`, `RecallScene` (activates the scene) | ✅ `DeleteScene` | ✅ `scene_test.go` | ✅ `TestIntegration_AllResources/Scenes` |
+| `grouped_light` | ✅ `GetGroupedLights` | ✅ `GetGroupedLight` | — | ✅ `UpdateGroupedLight` (on, dimming, color, color temperature) | — | ✅ `grouped_light_test.go` | ✅ `TestIntegration_AllResources/GroupedLights` |
+| `bridge_home` | ✅ `GetBridgeHomes` | ✅ `GetBridgeHome` | — | — | — | ✅ `bridge_home_test.go` | ✅ `TestIntegration_AllResources/BridgeHomes` |
+| `service_group` | ✅ `GetServiceGroups` | ✅ `GetServiceGroup` | ✅ `CreateServiceGroup` | ✅ `UpdateServiceGroup` | ✅ `DeleteServiceGroup` | ✅ `service_group_test.go` | ✅ `TestIntegration_AllResources/ServiceGroups` |
+| `smart_scene` | ✅ `GetSmartScenes` | ✅ `GetSmartScene` | ✅ `CreateSmartScene` | ✅ `UpdateSmartScene`, `RecallSmartScene` (activates/deactivates the schedule) | ✅ `DeleteSmartScene` | ✅ `smart_scene_test.go` | ✅ `TestIntegration_AllResources/SmartScenes` |
+| `tamper` | ✅ `GetTampers` | ✅ `GetTamper` | — | deliberately skipped[^content-free-put] | — | ✅ `tamper_test.go` | ✅ `TestIntegration_AllResources/Tampers` |
+| `bell_button` | ✅ `GetBellButtons` | ✅ `GetBellButton` | — | deliberately skipped[^content-free-put] | — | ✅ `bell_button_test.go` | ✅ `TestIntegration_AllResources/BellButtons` |
+| `relative_rotary` | ✅ `GetRelativeRotaries` | ✅ `GetRelativeRotary` | — | deliberately skipped[^content-free-put] | — | ✅ `relative_rotary_test.go` | ✅ `TestIntegration_AllResources/RelativeRotaries` |
+| `grouped_motion` | ✅ `GetGroupedMotions` | ✅ `GetGroupedMotion` | — | ✅ `UpdateGroupedMotion` (enabled) | — | ✅ `grouped_motion_test.go` | ✅ `TestIntegration_AllResources/GroupedMotions` |
+| `grouped_light_level` | ✅ `GetGroupedLightLevels` | ✅ `GetGroupedLightLevel` | — | ✅ `UpdateGroupedLightLevel` (enabled) | — | ✅ `grouped_light_level_test.go` | ✅ `TestIntegration_AllResources/GroupedLightLevels` |
+| `camera_motion` | ✅ `GetCameraMotions` | ✅ `GetCameraMotion` | — | ✅ `UpdateCameraMotion` (enabled, sensitivity) | — | ✅ `camera_motion_test.go` | ✅ `TestIntegration_AllResources/CameraMotions` |
+| `device_power` | ✅ `GetDevicePowers` | ✅ `GetDevicePower` | — | deliberately skipped[^content-free-put] | — | ✅ `device_power_test.go` | ✅ `TestIntegration_AllResources/DevicePowers` |
+| `zgp_connectivity` | ✅ `GetZgpConnectivities` | ✅ `GetZgpConnectivity` | — | deliberately skipped[^content-free-put] | — | ✅ `zgp_connectivity_test.go` | ✅ `TestIntegration_AllResources/ZgpConnectivities` |
+| `wifi_connectivity` | ✅ `GetWifiConnectivities` | ✅ `GetWifiConnectivity` | — | deliberately skipped[^content-free-put] | — | ✅ `wifi_connectivity_test.go` | ✅ `TestIntegration_AllResources/WifiConnectivities` |
+| `device_software_update` | ✅ `GetDeviceSoftwareUpdates` | ✅ `GetDeviceSoftwareUpdate` | — | deliberately skipped[^content-free-put] | — | ✅ `device_software_update_test.go` | ✅ `TestIntegration_AllResources/DeviceSoftwareUpdates` |
+| `clip` | ✅ `GetClipResources` | ✅ `GetClipResource` | — | deliberately skipped[^content-free-put] | — | ✅ `clip_test.go` | ✅ `TestIntegration_AllResources/ClipResources` |
+| `zigbee_connectivity` | ✅ `GetZigbeeConnectivities` | ✅ `GetZigbeeConnectivity` | — | ✅ `UpdateZigbeeConnectivity` (channel) | — | ✅ `zigbee_connectivity_test.go` | ✅ `TestIntegration_AllResources/ZigbeeConnectivities` |
+| `zigbee_device_discovery` | ✅ `GetZigbeeDeviceDiscoveries` | ✅ `GetZigbeeDeviceDiscovery` | — | ✅ `SearchForZigbeeDevices` (starts Zigbee commissioning) | — | ✅ `zigbee_device_discovery_test.go` | ✅ `TestIntegration_AllResources/ZigbeeDeviceDiscoveries` |
+| `geolocation` | ✅ `GetGeolocations` | ✅ `GetGeolocation` | — | ✅ `UpdateGeolocation` (latitude, longitude) | — | ✅ `geolocation_test.go` | ✅ `TestIntegration_AllResources/Geolocations` |
+| `switch_input_configuration` | ✅ `GetSwitchInputConfigurations` | ✅ `GetSwitchInputConfiguration` | — | ✅ `UpdateSwitchInputConfiguration` (switch mode) | — | ✅ `switch_input_configuration_test.go` | ✅ `TestIntegration_AllResources/SwitchInputConfigurations` |
+| `power_output_configuration` | ✅ `GetPowerOutputConfigurations` | ✅ `GetPowerOutputConfiguration` | — | ✅ `UpdatePowerOutputConfiguration` (output mode) | — | ✅ `power_output_configuration_test.go` | ✅ `TestIntegration_AllResources/PowerOutputConfigurations` |
+| `geofence_client` | ✅ `GetGeofenceClients` | ✅ `GetGeofenceClient` | ✅ `CreateGeofenceClient` | ✅ `UpdateGeofenceClient` | ✅ `DeleteGeofenceClient` | ✅ `geofence_client_test.go` | ✅ `TestIntegration_AllResources/GeofenceClients` |
+| `homekit` | ✅ `GetHomekits` | ✅ `GetHomekit` | — | ✅ `ResetHomekit` | — | ✅ `homekit_test.go` | ✅ `TestIntegration_AllResources/Homekits` |
+| `matter` | ✅ `GetMatters` | ✅ `GetMatter` | — | ✅ `ResetMatter` | — | ✅ `matter_test.go` | ✅ `TestIntegration_AllResources/Matters` |
+| `matter_fabric` | ✅ `GetMatterFabrics` | ✅ `GetMatterFabric` | — | — | ✅ `DeleteMatterFabric` | ✅ `matter_fabric_test.go` | ✅ `TestIntegration_AllResources/MatterFabrics` |
+| `speaker` | ✅ `GetSpeakers` | ✅ `GetSpeaker` | — | ✅ `UpdateSpeaker` (alarm, chime, alert, mute) | — | ✅ `speaker_test.go` | ✅ `TestIntegration_AllResources/Speakers` |
+| `behavior_script` | ✅ `GetBehaviorScripts` | ✅ `GetBehaviorScript` | — | — | — | ✅ `behavior_script_test.go` | ✅ `TestIntegration_AllResources/BehaviorScripts` |
+| `behavior_script_formula` | ✅ `GetBehaviorScriptFormulas` | ✅ `GetBehaviorScriptFormula` | ✅ `CreateBehaviorScriptFormula`[^formula-restricted] | — | ✅ `DeleteBehaviorScriptFormula` | ✅ `behavior_script_formula_test.go` | ✅ `TestIntegration_AllResources/BehaviorScriptFormulas` |
+| `behavior_instance` | ✅ `GetBehaviorInstances` | ✅ `GetBehaviorInstance` | ✅ `CreateBehaviorInstance` | ✅ `UpdateBehaviorInstance` | ✅ `DeleteBehaviorInstance` | ✅ `behavior_instance_test.go` | ✅ `TestIntegration_AllResources/BehaviorInstances` |
+| `security_area_motion` | ✅ `GetSecurityAreaMotions` | ✅ `GetSecurityAreaMotion` | — | ✅ `UpdateSecurityAreaMotion` (enabled, sensitivity) | — | ✅ `security_area_motion_test.go` | ✅ `TestIntegration_AllResources/SecurityAreaMotions` |
+| `convenience_area_motion` | ✅ `GetConvenienceAreaMotions` | ✅ `GetConvenienceAreaMotion` | — | ✅ `UpdateConvenienceAreaMotion` (enabled, sensitivity) | — | ✅ `convenience_area_motion_test.go` | ✅ `TestIntegration_AllResources/ConvenienceAreaMotions` |
+| `motion_area_configuration` | ✅ `GetMotionAreaConfigurations` | ✅ `GetMotionAreaConfiguration` | ✅ `CreateMotionAreaConfiguration` | ✅ `UpdateMotionAreaConfiguration` | ✅ `DeleteMotionAreaConfiguration` | ✅ `motion_area_configuration_test.go` | ✅ `TestIntegration_AllResources/MotionAreaConfigurations` |
+| `motion_area_candidate` | ✅ `GetMotionAreaCandidates` | ✅ `GetMotionAreaCandidate` | — | deliberately skipped[^content-free-put] | — | ✅ `motion_area_candidate_test.go`[^candidate-partial] | ✅ `TestIntegration_AllResources/MotionAreaCandidates` |
+| `entertainment` | ✅ `GetEntertainments` | ✅ `GetEntertainment` | — | deliberately skipped[^content-free-put] | — | ✅ `entertainment_test.go` | ✅ `TestIntegration_AllResources/Entertainments` |
+| `entertainment_configuration` | ✅ `GetEntertainmentConfigurations` | ✅ `GetEntertainmentConfiguration` | ✅ `CreateEntertainmentConfiguration` | ✅ `UpdateEntertainmentConfiguration`, `StartEntertainmentStream`, `StopEntertainmentStream` | ✅ `DeleteEntertainmentConfiguration` | ✅ `entertainment_configuration_test.go`[^entertainment-streaming] | ✅ `TestIntegration_AllResources/EntertainmentConfigurations` |
 
 `—` means the Hue API itself doesn't expose that operation for the
 resource (e.g. you can't `POST` a new physical light or bridge into
