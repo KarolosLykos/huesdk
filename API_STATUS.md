@@ -5,7 +5,7 @@ covers, and how well the existing code is tested. It's maintained by hand
 alongside the code — update it in the same commit/PR that changes API
 surface.
 
-_Last updated: 2026-09-17. Resource inventory and operation data verified
+_Last updated: 2026-09-18. Resource inventory and operation data verified
 live against the authenticated official reference at
 [developers.meethue.com/develop/hue-api-v2/api-reference/](https://developers.meethue.com/develop/hue-api-v2/api-reference/)
 (requires a Hue developer account login — not fetchable by an unauthenticated
@@ -19,38 +19,42 @@ to build this doc; see [Sourcing](#sourcing) below for what changed._
 |---|---|
 | Bridge discovery methods | 3 / 3 (100%) — mDNS, cloud, manual IP |
 | Authentication | Link-button flow implemented (100%) |
-| CLIP v2 resource types with any support | 43 / 45 (~96%) — see the [Implemented](#implemented) table below for the full list |
-| Unit test coverage (core package, `go test -cover`) | 85.8% of statements |
-| Unit tests | 250 |
+| CLIP v2 resource types with any support | 45 / 45 (100%) — every CLIP v2 resource type has at least List/Get; see [Implemented](#implemented) |
+| Unit test coverage (core package, `go test -cover`) | 85.5% of statements |
+| Unit tests | 262 |
 | Integration tests (require a real bridge, `-tags=integration`) | 5 |
 
 ### Operation coverage (List / Get / Create / Update / Delete)
 
 CLIP v2 doesn't use PATCH anywhere — partial updates go through PUT (Update
 below) on every resource that supports mutation. Counts are per the full
-45-resource spec (see [Full operation matrix](#full-operation-matrix)):
+45-resource spec (see [Full operation matrix](#full-operation-matrix) —
+now empty, kept as a placeholder section in case future Hue API additions
+need triaging the same way):
 
 | Operation | Supported by the Hue API | Implemented in huesdk |
 |---|---|---|
-| List (`GET` collection) | 45 / 45 (100%) | 43 / 45 (~96%) |
-| Get (`GET` by ID) | 45 / 45 (100%) | 43 / 45 (~96%) |
-| Create (`POST`) | 10 / 45 (~22%) — `behavior_instance`, `behavior_script_formula`, `entertainment_configuration`, `geofence_client`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 9 / 10 (90%) — all except `entertainment_configuration` (deferred, see [Roadmap](README.md#roadmap--non-goals)) |
-| Update (`PUT`) | 41 / 45 (~91%) — all except `bridge_home`, `behavior_script`, `behavior_script_formula`, `matter_fabric` | 29 / 41 (~71%) — see the Implemented table below |
-| Delete (`DELETE`) | 12 / 45 (~27%) — `behavior_instance`, `behavior_script_formula`, `device`, `entertainment_configuration`, `geofence_client`, `matter_fabric`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 11 / 12 (~92%) — all except `entertainment_configuration` |
-| **Total operations** | **153** | **135 (~88.2%)** |
+| List (`GET` collection) | 45 / 45 (100%) | 45 / 45 (100%) |
+| Get (`GET` by ID) | 45 / 45 (100%) | 45 / 45 (100%) |
+| Create (`POST`) | 10 / 45 (~22%) — `behavior_instance`, `behavior_script_formula`, `entertainment_configuration`, `geofence_client`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 10 / 10 (100%) |
+| Update (`PUT`) | 41 / 45 (~91%) — all except `bridge_home`, `behavior_script`, `behavior_script_formula`, `matter_fabric` | 30 / 41 (~73%) — see the Implemented table below |
+| Delete (`DELETE`) | 12 / 45 (~27%) — `behavior_instance`, `behavior_script_formula`, `device`, `entertainment_configuration`, `geofence_client`, `matter_fabric`, `motion_area_configuration`, `room`, `scene`, `service_group`, `smart_scene`, `zone` | 12 / 12 (100%) |
+| **Total operations** | **153** | **142 (~92.8%)** |
 
 That 153 is every (resource, verb) pair the real API exposes, e.g. `light`
 contributes List+Get+Update (3) but not Create/Delete since individual
-lights are physical devices you can't create or delete over the API. Of
-the forty-three resources huesdk has started, it covers 135 / 145 (~93.1%)
-of *their* available operations — the gaps are `bridge`, `tamper`,
-`bell_button`, `relative_rotary`, `device_power`, `zgp_connectivity`,
-`wifi_connectivity`, `device_software_update`, `clip`, and
-`motion_area_candidate`, each missing only Update (deliberately — their
-PUT bodies accept no real mutable fields; see below). The low headline
-number (135/153) reflects that only 2 resource types (`entertainment`,
-`entertainment_configuration`) haven't been started at all, not that the started ones
-are shallow. See [Roadmap](README.md#roadmap--non-goals).
+lights are physical devices you can't create or delete over the API. Every
+one of the 45 resource types now has List, Get, Create (where the API
+supports it), and Delete (where the API supports it) — List, Get, Create,
+and Delete are each at 100%. The only gap is Update, at 30/41 (~73%):
+`bridge`, `tamper`, `bell_button`, `relative_rotary`, `device_power`,
+`zgp_connectivity`, `wifi_connectivity`, `device_software_update`, `clip`,
+`motion_area_candidate`, and `entertainment` each have no `UpdateXxx`
+method, but only because the official reference confirms their PUT bodies
+accept no real mutable fields — not because they're unimplemented (see the
+`[^content-free-put]` and `[^bridge-put]` footnotes below). The remaining
+11 update-capable-but-skipped resources are the entire 11-operation gap
+between 142 and 153.
 
 `light`'s collection endpoint (`PUT /clip/v2/resource/light`, no ID) is
 the one resource with a genuine bulk-update capability — a single request
@@ -120,6 +124,8 @@ uniform across all 45 resources).
 | `convenience_area_motion` | ✅ `GetConvenienceAreaMotions` | ✅ `GetConvenienceAreaMotion` | — | ✅ `UpdateConvenienceAreaMotion` (enabled, sensitivity) | — | ✅ `convenience_area_motion_test.go` | — (not yet exercised in `integration_test.go`) |
 | `motion_area_configuration` | ✅ `GetMotionAreaConfigurations` | ✅ `GetMotionAreaConfiguration` | ✅ `CreateMotionAreaConfiguration` | ✅ `UpdateMotionAreaConfiguration` | ✅ `DeleteMotionAreaConfiguration` | ✅ `motion_area_configuration_test.go` | — (not yet exercised in `integration_test.go`) |
 | `motion_area_candidate` | ✅ `GetMotionAreaCandidates` | ✅ `GetMotionAreaCandidate` | — | deliberately skipped[^content-free-put] | — | ✅ `motion_area_candidate_test.go`[^candidate-partial] | — (not yet exercised in `integration_test.go`) |
+| `entertainment` | ✅ `GetEntertainments` | ✅ `GetEntertainment` | — | deliberately skipped[^content-free-put] | — | ✅ `entertainment_test.go` | — (not yet exercised in `integration_test.go`) |
+| `entertainment_configuration` | ✅ `GetEntertainmentConfigurations` | ✅ `GetEntertainmentConfiguration` | ✅ `CreateEntertainmentConfiguration` | ✅ `UpdateEntertainmentConfiguration`, `StartEntertainmentStream`, `StopEntertainmentStream`[^entertainment-rest-only] | ✅ `DeleteEntertainmentConfiguration` | ✅ `entertainment_configuration_test.go` | — (not yet exercised in `integration_test.go`) |
 
 `—` means the Hue API itself doesn't expose that operation for the
 resource (e.g. you can't `POST` a new physical light or bridge into
@@ -155,6 +161,20 @@ doesn't yet.
     and `convenience_area_motion` — checked the same way in the same
     session — are all fully specified.
 
+[^entertainment-rest-only]: `UpdateEntertainmentConfiguration` (and the
+    `StartEntertainmentStream`/`StopEntertainmentStream` wrappers around
+    its `action` field) only perform the CLIP v2 REST-level handshake for
+    a streaming session. They do not open the actual streaming
+    connection: the Hue Entertainment protocol sends real-time color
+    data over a separate DTLS session on UDP port 2100 using a custom
+    binary format, which huesdk does not implement — see
+    [Roadmap](README.md#roadmap--non-goals). Go's standard library has no
+    DTLS support at all and no PSK cipher suites for regular TLS, so this
+    would require a new third-party dependency (`github.com/pion/dtls`
+    being the realistic option) plus a hand-implemented binary streaming
+    protocol — treated as a separate initiative, not a documentation gap
+    to close.
+
 [^light-bulk-put]: Confirmed live against the official reference: `light`
     is the only resource in the entire API whose collection endpoint
     (`/clip/v2/resource/light`, no ID) accepts `PUT` in addition to `GET`,
@@ -166,25 +186,9 @@ doesn't yet.
 
 ### Full operation matrix
 
-The other 2 CLIP v2 resource types. Neither has any Go type, method, or
-test coverage yet. The "Core lighting & grouping", "Device & network
-management", and "Sensors & input" categories from earlier revisions of
-this doc are now fully implemented and folded into the table above.
-
-**Entertainment streaming — deferred**
-
-`entertainment` (per-light streaming capability) and
-`entertainment_configuration` (streaming session/channel setup) are
-CLIP v2 resources, but their value is inseparable from the Hue
-Entertainment API's real-time DTLS/UDP streaming protocol, which this
-SDK doesn't implement (see [Roadmap](README.md#roadmap--non-goals)).
-Managing the resource metadata without the ability to actually stream to
-it would be of limited use, so both are deferred together.
-
-| Resource | List | Get | Create | Update | Delete |
-|---|---|---|---|---|---|
-| `entertainment_configuration` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `entertainment` | ✓ | ✓ | — | ✓ | — |
+Empty — every CLIP v2 resource type has at least List/Get implemented as
+of this revision. This section is kept as a placeholder in case future
+Hue API additions need the same triage process documented here.
 
 The generic aggregate endpoint (`GET /clip/v2/resource`, returning every
 resource on the bridge in one call) is also not implemented and isn't
@@ -241,13 +245,13 @@ named 5. Both are corrected as of this revision.
 
 ## How coverage is measured
 
-- **Resource-type coverage** (43/45): counts a resource type as
+- **Resource-type coverage** (45/45): counts a resource type as
   "supported" if *any* Go method touches it, regardless of which HTTP
   verbs are covered. It does not distinguish a fully-implemented resource
   from one where only GET works — see
   [Operation coverage](#operation-coverage-list--get--create--update--delete)
-  and the [full operation matrix](#full-operation-matrix) for that.
-- **Operation coverage** (135/153): counts each (resource, verb) pair the
+  for that.
+- **Operation coverage** (142/153): counts each (resource, verb) pair the
   Hue API actually exposes and how many of those pairs huesdk implements.
   This is the more honest "how much of the whole API" number;
   resource-type coverage alone can't distinguish a resource with full

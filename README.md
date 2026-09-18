@@ -18,8 +18,10 @@ network/device diagnostics and configuration (Zigbee/Wi-Fi connectivity,
 battery status, firmware update state, bridge geolocation, switch and
 power-output modes), Hue Secure motion-area configuration, automations
 (behavior scripts and instances), and smart-home bridging status
-(HomeKit, Matter). Only the Hue Entertainment streaming resources aren't
-implemented — see
+(HomeKit, Matter). All 45 CLIP v2 resource types have at least List/Get;
+Entertainment configurations can be created and managed too — only the
+underlying real-time DTLS/UDP streaming protocol isn't implemented, so
+you can't yet use huesdk to actually stream color data to lights. See
 [Roadmap](#roadmap--non-goals) and
 [API_STATUS.md](API_STATUS.md) for a full breakdown of what's implemented
 and tested.
@@ -336,6 +338,36 @@ groupedMotion, err := client.GetGroupedMotions(ctx)
 groupedLightLevels, err := client.GetGroupedLightLevels(ctx)
 ```
 
+## Entertainment Configurations
+
+An `entertainment_configuration` maps light positions in 3D space to
+streaming channels, for effects synced to a screen, game, or music.
+huesdk manages the configuration itself and the REST-level
+start/stop handshake, but does **not** implement the actual real-time
+streaming protocol (DTLS over UDP) — see
+[Roadmap](#roadmap--non-goals):
+
+```go
+ref, err := client.CreateEntertainmentConfiguration(ctx, huesdk.EntertainmentConfigurationCreate{
+	Metadata:          huesdk.EntertainmentMetadata{Name: "Living Room TV"},
+	ConfigurationType: "screen",
+	Locations: huesdk.EntertainmentLocations{
+		ServiceLocations: []huesdk.EntertainmentServiceLocation{{
+			Service:   huesdk.ResourceRef{RID: light.ID, RType: "light"},
+			Positions: []huesdk.Position{{X: 0, Y: 1, Z: 0}},
+		}},
+	},
+})
+
+// Tells the bridge a client is about to stream — the REST half of the
+// handshake only; you'd still need your own DTLS/UDP client to actually
+// send color data.
+_, err = client.StartEntertainmentStream(ctx, ref.RID)
+_, err = client.StopEntertainmentStream(ctx, ref.RID)
+
+_, err = client.DeleteEntertainmentConfiguration(ctx, ref.RID)
+```
+
 ## Hue Secure Motion Areas
 
 A `motion_area_configuration` groups one or more cameras (`Participants`)
@@ -481,23 +513,26 @@ the specific "please press the link button" error.
 
 ## Roadmap / Non-Goals
 
-This library currently supports 43 of the 45 CLIP v2 resource types,
-covering lighting, grouping, scenes, sensors (including Hue Secure
-area-motion), devices, network/diagnostic resources, automations, and
-Matter/HomeKit bridging status. See [API_STATUS.md](API_STATUS.md) for
-the full per-resource, per-operation breakdown. Not yet implemented:
+This library supports all 45 CLIP v2 resource types with at least
+List/Get, covering lighting, grouping, scenes, sensors (including Hue
+Secure area-motion), devices, network/diagnostic resources,
+entertainment configuration, automations, and Matter/HomeKit bridging
+status. See [API_STATUS.md](API_STATUS.md) for the full per-resource,
+per-operation breakdown. Not yet implemented:
 
-- `entertainment` and `entertainment_configuration` — deferred together
-  with the Hue Entertainment streaming API below, since managing their
-  resource metadata without the ability to actually stream is of
-  limited use
-- The Hue Entertainment streaming API itself (real-time DTLS/UDP), as
-  opposed to the CLIP v2 REST resources above
+- **The Hue Entertainment streaming protocol itself** (real-time
+  DTLS/UDP on port 2100, with a custom binary frame format) — as opposed
+  to the `entertainment_configuration` CLIP v2 REST resource, which is
+  fully implemented (create/read/update/delete, plus the REST-level
+  start/stop handshake). Go's standard library has no DTLS support and
+  no PSK cipher suites, so this needs a new third-party dependency
+  (`github.com/pion/dtls` being the realistic option) and is treated as
+  a separate initiative, not a small addition.
 - A handful of `PUT` endpoints (`bridge`, `tamper`, `bell_button`,
   `relative_rotary`, `device_power`, `zgp_connectivity`,
   `wifi_connectivity`, `device_software_update`, `clip`,
-  `motion_area_candidate`) — deliberately skipped, their bodies accept
-  no real mutable fields; see
+  `motion_area_candidate`, `entertainment`) — deliberately skipped,
+  their bodies accept no real mutable fields; see
   [API_STATUS.md](API_STATUS.md#implemented) for why
 
 ## Testing
