@@ -16,9 +16,10 @@ motion, and their grouped/aggregate variants), controlling a whole room
 or zone at once via grouped lights, geofence-based presence clients,
 network/device diagnostics and configuration (Zigbee/Wi-Fi connectivity,
 battery status, firmware update state, bridge geolocation, switch and
-power-output modes), automations (behavior scripts and instances), and
-smart-home bridging status (HomeKit, Matter). Most other resource types
-(the rest of CLIP v2) aren't implemented yet — see
+power-output modes), Hue Secure motion-area configuration, automations
+(behavior scripts and instances), and smart-home bridging status
+(HomeKit, Matter). Only the Hue Entertainment streaming resources aren't
+implemented — see
 [Roadmap](#roadmap--non-goals) and
 [API_STATUS.md](API_STATUS.md) for a full breakdown of what's implemented
 and tested.
@@ -335,6 +336,31 @@ groupedMotion, err := client.GetGroupedMotions(ctx)
 groupedLightLevels, err := client.GetGroupedLightLevels(ctx)
 ```
 
+## Hue Secure Motion Areas
+
+A `motion_area_configuration` groups one or more cameras (`Participants`)
+into a named zone, which then reports combined motion as a
+`security_area_motion` or `convenience_area_motion` service:
+
+```go
+candidates, err := client.GetMotionAreaCandidates(ctx) // eligible cameras
+
+ref, err := client.CreateMotionAreaConfiguration(ctx, huesdk.MotionAreaConfigurationCreate{
+	Name:  "Front Yard",
+	Group: huesdk.ResourceRef{RID: zone.ID, RType: "zone"},
+	Participants: []huesdk.MotionAreaParticipantRef{
+		{Resource: huesdk.ResourceRef{RID: candidates[0].ID, RType: "device"}},
+	},
+})
+
+areas, err := client.GetSecurityAreaMotions(ctx)
+```
+
+`MotionAreaCandidate.Capabilities`/`.Characteristics` are `[]json.RawMessage`,
+not typed structs — the official API reference never documents their
+item field shapes (see [API_STATUS.md](API_STATUS.md) for details), so
+huesdk passes them through unparsed rather than guessing.
+
 ## Network and Device Diagnostics
 
 Connectivity, power, and firmware status are read-only; a few
@@ -455,16 +481,12 @@ the specific "please press the link button" error.
 
 ## Roadmap / Non-Goals
 
-This library currently supports 39 of the 45 CLIP v2 resource types,
-covering lighting, grouping, scenes, sensors, devices, network/
-diagnostic resources, automations, and Matter/HomeKit bridging status.
-See [API_STATUS.md](API_STATUS.md) for the full per-resource,
-per-operation breakdown. Not yet implemented:
+This library currently supports 43 of the 45 CLIP v2 resource types,
+covering lighting, grouping, scenes, sensors (including Hue Secure
+area-motion), devices, network/diagnostic resources, automations, and
+Matter/HomeKit bridging status. See [API_STATUS.md](API_STATUS.md) for
+the full per-resource, per-operation breakdown. Not yet implemented:
 
-- The Hue Secure area-motion resources (`motion_area_configuration` and
-  its candidates) — deferred, their schemas reference opaque
-  polygon-geometry types not practical to model without a live Hue
-  Secure camera to verify against
 - `entertainment` and `entertainment_configuration` — deferred together
   with the Hue Entertainment streaming API below, since managing their
   resource metadata without the ability to actually stream is of
@@ -473,8 +495,9 @@ per-operation breakdown. Not yet implemented:
   opposed to the CLIP v2 REST resources above
 - A handful of `PUT` endpoints (`bridge`, `tamper`, `bell_button`,
   `relative_rotary`, `device_power`, `zgp_connectivity`,
-  `wifi_connectivity`, `device_software_update`, `clip`) — deliberately
-  skipped, their bodies accept no real mutable fields; see
+  `wifi_connectivity`, `device_software_update`, `clip`,
+  `motion_area_candidate`) — deliberately skipped, their bodies accept
+  no real mutable fields; see
   [API_STATUS.md](API_STATUS.md#implemented) for why
 
 ## Testing
