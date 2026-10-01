@@ -23,7 +23,8 @@ built on github.com/karoloslykos/huesdk.
 
 Run "huectl login" once to discover and authenticate with a bridge;
 every other command then reuses that saved connection automatically.`,
-	SilenceUsage: true,
+	SilenceUsage:  true,
+	SilenceErrors: true,
 }
 
 // Execute runs the root command; it's the only thing main calls.
