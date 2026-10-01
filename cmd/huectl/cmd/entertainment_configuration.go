@@ -2,11 +2,13 @@ package cmd
 
 import (
 	"context"
+	"encoding/hex"
 	"fmt"
 	"log"
 	"math"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -117,6 +119,12 @@ func entertainmentConfigurationText(e huesdk.EntertainmentConfiguration) string 
 		e.ID, e.Metadata.Name, e.ConfigurationType, e.Status, len(e.Channels))
 }
 
+var (
+	streamCycleDuration time.Duration
+	streamBrightness    float64
+	streamColor         string
+)
+
 var streamCmd = &cobra.Command{
 	Use:   "stream <id>",
 	Short: "Start, stream a color pulse to, and stop an entertainment configuration until Ctrl+C",
@@ -125,11 +133,16 @@ until Ctrl+C.
 
 This performs the full real-time Entertainment flow end to end: the
 start handshake, waiting for the bridge to report the session active,
-opening the DTLS connection, sending a smooth color pulse around the hue
-wheel to every channel at 25Hz, and — on Ctrl+C or SIGTERM — stopping
-the session and closing the connection. It needs the DTLS client key
-from registration; if "huectl login" saved one with a key you already
-had via --key, re-run "huectl login" without --key to get one.
+opening the DTLS connection, sending color frames to every channel at
+25Hz, and — on Ctrl+C or SIGTERM — stopping the session and closing the
+connection. It needs the DTLS client key from registration; if "huectl
+login" saved one with a key you already had via --key, re-run "huectl
+login" without --key to get one.
+
+By default it cycles smoothly around the full hue color wheel —
+--cycle-duration controls how long one full trip takes, and --brightness
+dims it. Pass --color to send one fixed color instead (--cycle-duration
+is ignored then).
 
 A hard kill (SIGKILL, or many debuggers' "stop" button) can't be caught
 by any Go program and skips that cleanup, leaving the session active on
@@ -140,12 +153,36 @@ This streams a fixed demo pulse; it does not implement effect
 rendering, spatial mapping, or any other way to drive custom content —
 see github.com/karoloslykos/huesdk's EntertainmentStream.Send if you're
 building that yourself.`,
+	Example: `  huectl entertainment-configuration stream <id>
+  huectl entertainment-configuration stream <id> --cycle-duration 10s --brightness 0.3
+  huectl entertainment-configuration stream <id> --color ff0000`,
 	Args: cobra.ExactArgs(1),
 	RunE: runEntertainmentConfigurationStream,
 }
 
+func init() {
+	streamCmd.Flags().DurationVar(&streamCycleDuration, "cycle-duration", 5*time.Second, "how long one full trip around the hue wheel takes (ignored with --color)")
+	streamCmd.Flags().Float64Var(&streamBrightness, "brightness", 1, "brightness, from 0 (off) to 1 (full)")
+	streamCmd.Flags().StringVar(&streamColor, "color", "", "send one fixed color (hex, e.g. ff0000 or #ff0000) instead of cycling through the hue wheel")
+}
+
 func runEntertainmentConfigurationStream(cmd *cobra.Command, args []string) error {
 	id := args[0]
+
+	if streamBrightness < 0 || streamBrightness > 1 {
+		return fmt.Errorf("--brightness must be between 0 and 1, got %v", streamBrightness)
+	}
+	if streamCycleDuration <= 0 {
+		return fmt.Errorf("--cycle-duration must be positive, got %s", streamCycleDuration)
+	}
+	var staticColor *[3]uint16
+	if streamColor != "" {
+		c, err := parseHexColor(streamColor)
+		if err != nil {
+			return err
+		}
+		staticColor = &c
+	}
 
 	// runCtx is canceled on Ctrl+C or SIGTERM, which ends the streaming
 	// loop and triggers the deferred stop/close cleanup below. Neither
@@ -183,8 +220,12 @@ func runEntertainmentConfigurationStream(cmd *cobra.Command, args []string) erro
 	}
 	defer stream.Close()
 
-	fmt.Fprintln(cmd.OutOrStdout(), "streaming a color pulse around the hue wheel; press Ctrl+C to stop")
-	return streamHuePulse(runCtx, stream, id, config.Channels)
+	if staticColor != nil {
+		fmt.Fprintf(cmd.OutOrStdout(), "streaming a fixed color #%s; press Ctrl+C to stop\n", strings.TrimPrefix(streamColor, "#"))
+	} else {
+		fmt.Fprintln(cmd.OutOrStdout(), "streaming a color pulse around the hue wheel; press Ctrl+C to stop")
+	}
+	return streamHuePulse(runCtx, stream, id, config.Channels, streamCycleDuration, streamBrightness, staticColor)
 }
 
 func waitEntertainmentConfigurationActive(ctx context.Context, client *huesdk.Client, id string) (*huesdk.EntertainmentConfiguration, error) {
@@ -205,13 +246,12 @@ func waitEntertainmentConfigurationActive(ctx context.Context, client *huesdk.Cl
 	}
 }
 
-// hueCycleDuration is how long one full trip around the hue wheel takes.
-const hueCycleDuration = 5 * time.Second
-
-// streamHuePulse sends one frame every 40ms (25Hz), driving every
-// channel smoothly around the hue color wheel at full saturation and
-// brightness, until ctx is canceled.
-func streamHuePulse(ctx context.Context, stream *huesdk.EntertainmentStream, configID string, channels []huesdk.EntertainmentChannel) error {
+// streamHuePulse sends one frame every 40ms (25Hz) until ctx is
+// canceled. With staticColor nil, it drives every channel smoothly
+// around the hue color wheel at the given brightness, one full trip
+// every cycleDuration; with staticColor set, every channel is held at
+// that fixed color instead (cycleDuration is unused).
+func streamHuePulse(ctx context.Context, stream *huesdk.EntertainmentStream, configID string, channels []huesdk.EntertainmentChannel, cycleDuration time.Duration, brightness float64, staticColor *[3]uint16) error {
 	colors := make([]huesdk.EntertainmentChannelColor, len(channels))
 	for i, ch := range channels {
 		colors[i].ChannelID = uint8(ch.ChannelID)
@@ -226,8 +266,13 @@ func streamHuePulse(ctx context.Context, stream *huesdk.EntertainmentStream, con
 		case <-ctx.Done():
 			return nil
 		case now := <-ticker.C:
-			hue := math.Mod(now.Sub(start).Seconds()/hueCycleDuration.Seconds()*360, 360)
-			r, g, b := hsvToRGB16(hue, 1, 1)
+			var r, g, b uint16
+			if staticColor != nil {
+				r, g, b = staticColor[0], staticColor[1], staticColor[2]
+			} else {
+				hue := math.Mod(now.Sub(start).Seconds()/cycleDuration.Seconds()*360, 360)
+				r, g, b = hsvToRGB16(hue, 1, brightness)
+			}
 			for i := range colors {
 				colors[i].C1, colors[i].C2, colors[i].C3 = r, g, b
 			}
@@ -236,6 +281,21 @@ func streamHuePulse(ctx context.Context, stream *huesdk.EntertainmentStream, con
 			}
 		}
 	}
+}
+
+// parseHexColor parses a 6-digit hex color (with or without a leading
+// "#") into 16-bit RGB components, expanding each 8-bit channel to
+// 16-bit the standard way (v16 = v8 * 0x101, so 0xff maps to 0xffff).
+func parseHexColor(s string) ([3]uint16, error) {
+	s = strings.TrimPrefix(s, "#")
+	if len(s) != 6 {
+		return [3]uint16{}, fmt.Errorf("--color must be a 6-digit hex color (RRGGBB), got %q", s)
+	}
+	raw, err := hex.DecodeString(s)
+	if err != nil {
+		return [3]uint16{}, fmt.Errorf("--color must be a 6-digit hex color (RRGGBB): %w", err)
+	}
+	return [3]uint16{uint16(raw[0]) * 0x101, uint16(raw[1]) * 0x101, uint16(raw[2]) * 0x101}, nil
 }
 
 // hsvToRGB16 converts a hue-wheel angle (h in [0,360)) at the given
