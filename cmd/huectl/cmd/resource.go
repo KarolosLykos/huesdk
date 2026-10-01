@@ -57,7 +57,7 @@ func resourceListCmd[T any](use, short string, header []string, toRow func(T) []
 			}
 			items, err := list(cmd.Context(), conn.Client())
 			if err != nil {
-				return err
+				return wrapBridgeError(err, resourceNoun(cmd))
 			}
 			if format == "json" {
 				return writeJSON(cmd.OutOrStdout(), items)
@@ -90,7 +90,7 @@ func resourceGetCmd[T any](use, short string, toText func(T) string, get func(co
 			}
 			item, err := get(cmd.Context(), conn.Client(), args[0])
 			if err != nil {
-				return err
+				return wrapBridgeError(err, resourceNoun(cmd))
 			}
 			if format == "json" {
 				return writeJSON(cmd.OutOrStdout(), item)
@@ -155,7 +155,7 @@ func resourceCreateCmd[C any](cfg CreateConfig[C]) *cobra.Command {
 			}
 			ref, err := cfg.Create(cmd.Context(), conn.Client(), body)
 			if err != nil {
-				return err
+				return wrapBridgeError(err, resourceNoun(cmd))
 			}
 			if format == "json" {
 				return writeJSON(cmd.OutOrStdout(), ref)
@@ -229,7 +229,7 @@ func resourceUpdateCmd[U any](cfg UpdateConfig[U]) *cobra.Command {
 			}
 			ref, err := cfg.Update(cmd.Context(), conn.Client(), args[0], body)
 			if err != nil {
-				return err
+				return wrapBridgeError(err, resourceNoun(cmd))
 			}
 			if format == "json" {
 				return writeJSON(cmd.OutOrStdout(), ref)
@@ -271,7 +271,7 @@ func resourceActionCmd(use, short, verb, resourceName string, action func(contex
 			}
 			ref, err := action(cmd.Context(), conn.Client(), args[0])
 			if err != nil {
-				return err
+				return wrapBridgeError(err, resourceNoun(cmd))
 			}
 			if format == "json" {
 				return writeJSON(cmd.OutOrStdout(), ref)

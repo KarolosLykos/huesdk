@@ -202,20 +202,20 @@ func runEntertainmentConfigurationStream(cmd *cobra.Command, args []string) erro
 	defer setupCancel()
 
 	if _, err := client.StartEntertainmentStream(setupCtx, id); err != nil {
-		return fmt.Errorf("start entertainment stream: %w", err)
+		return fmt.Errorf("start entertainment stream: %w", wrapBridgeError(err, "entertainment-configuration"))
 	}
 	defer stopEntertainmentStreamQuiet(client, id)
 
 	config, err := waitEntertainmentConfigurationActive(setupCtx, client, id)
 	if err != nil {
-		return err
+		return wrapBridgeError(err, "entertainment-configuration")
 	}
 
 	// DialEntertainmentStream's ctx only bounds the ApplicationID lookup
 	// that precedes the DTLS handshake, not the handshake itself.
 	stream, err := client.DialEntertainmentStream(setupCtx, conn.ClientKey)
 	if err != nil {
-		return fmt.Errorf("dial entertainment stream: %w", err)
+		return fmt.Errorf("dial entertainment stream: %w", wrapBridgeError(err, "entertainment-configuration"))
 	}
 	defer stream.Close()
 

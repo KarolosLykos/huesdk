@@ -25,7 +25,7 @@ func runStatus(cmd *cobra.Command, _ []string) error {
 
 	bridges, err := conn.Client().GetBridges(context.Background())
 	if err != nil {
-		return fmt.Errorf("connected to %s, but request failed: %w", conn.Addr, err)
+		return fmt.Errorf("connected to %s, but request failed: %w", conn.Addr, wrapBridgeError(err, "bridge"))
 	}
 
 	out := cmd.OutOrStdout()

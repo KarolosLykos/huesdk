@@ -83,6 +83,13 @@ func TestResourceListCmd_JSON(t *testing.T) {
 }
 
 func TestResourceListCmd_NotConnected(t *testing.T) {
+	// Isolate from any real ~/.config/huectl/config.json on the machine
+	// running this test, and from HUE_BRIDGE_ADDR/HUE_APP_KEY the
+	// environment happens to have set.
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("HUE_BRIDGE_ADDR", "")
+	t.Setenv("HUE_APP_KEY", "")
+
 	cmd := resourceListCmd("list", "List items", []string{"ID"},
 		func(fakeItem) []string { return nil },
 		func(context.Context, *huesdk.Client) ([]fakeItem, error) {
