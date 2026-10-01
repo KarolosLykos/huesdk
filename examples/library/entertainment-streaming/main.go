@@ -6,7 +6,7 @@
 //
 // Usage:
 //
-//	go run ./examples/entertainment-streaming [bridge-ip]
+//	go run ./examples/library/entertainment-streaming [bridge-ip]
 //
 // If bridge-ip is omitted, the example tries mDNS and cloud discovery
 // first. Press the bridge's physical link button before running this
@@ -25,7 +25,7 @@
 // cleanup never runs and a light or entertainment_configuration can be
 // left behind. Recover from that with:
 //
-//	go run ./examples/entertainment-streaming -cleanup [bridge-ip]
+//	go run ./examples/library/entertainment-streaming -cleanup [bridge-ip]
 package main
 
 import (

@@ -58,8 +58,40 @@ for _, l := range lights {
 }
 ```
 
-See [`examples/getting-started`](examples/getting-started) for a complete,
-runnable version of this flow.
+See [Examples](#examples) for a complete, runnable version of this flow,
+and more.
+
+## Examples
+
+Runnable example programs live under `examples/`, organized by how
+you'd consume huesdk:
+
+- `examples/library/` — using huesdk as a Go library (the only populated
+  folder for now; `examples/tui/` and `examples/cmd/` are reserved for
+  future terminal-UI and CLI examples).
+
+Each example under `examples/library/` is small and focused on one
+thing:
+
+- [`discovery`](examples/library/discovery) — the three ways to locate a
+  bridge (mDNS, cloud, manual IP) and the link-button registration flow.
+- [`connect-with-key`](examples/library/connect-with-key) — connecting
+  with an already-known bridge address and application key, the pattern
+  a real application uses on every run after the first.
+- [`turn-on-light`](examples/library/turn-on-light) — the smallest
+  possible light control.
+- [`bridge-info`](examples/library/bridge-info) — reading bridge details
+  and a quick inventory of lights/rooms/zones/devices.
+- [`create-room`](examples/library/create-room) — creating a room and
+  assigning a device to it.
+- [`entertainment-streaming`](examples/library/entertainment-streaming) —
+  the full, more advanced real-time Entertainment streaming flow: create
+  a configuration, start a session, open the DTLS connection, and stream
+  color frames, with cleanup handling.
+
+All but `discovery` expect `HUE_BRIDGE_ADDR` and `HUE_APP_KEY` already
+set in the environment — run `discovery` once first if you don't have
+those yet.
 
 ## Finding Your Bridge
 
@@ -411,14 +443,14 @@ what the official EDK's effect engine is for). See
 details and what's deliberately out of scope (e.g. context cancellation
 mid-handshake).
 
-See [`examples/entertainment-streaming`](examples/entertainment-streaming)
-for a complete, runnable version of this flow, from bridge discovery
-through registration, finding entertainment-capable lights, and streaming
-a color pulse around the hue wheel until Ctrl+C, which restores each
-light's pre-stream state and deletes the entertainment_configuration it
-created. A hard kill (SIGKILL, or many debuggers' "stop" button) can't be
-caught by any Go program and skips that cleanup — recover with
-`go run ./examples/entertainment-streaming -cleanup [bridge-ip]`.
+See [`examples/library/entertainment-streaming`](examples/library/entertainment-streaming)
+for a complete, runnable version of this flow: finding entertainment-capable
+lights, and streaming a color pulse around the hue wheel until Ctrl+C,
+which restores each light's pre-stream state and deletes the
+entertainment_configuration it created. A hard kill (SIGKILL, or many
+debuggers' "stop" button) can't be caught by any Go program and skips
+that cleanup — recover with
+`go run ./examples/library/entertainment-streaming -cleanup [bridge-ip]`.
 
 ## Hue Secure Motion Areas
 
