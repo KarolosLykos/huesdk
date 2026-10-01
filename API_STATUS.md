@@ -322,6 +322,38 @@ named 10 (making the grand total 153, not 152, throughout every count in
 this doc); and a resource count was printed as "6" for a list that
 named 5. Both are corrected as of this revision.
 
+### ErrNotFound was broken for every GetX method until real-hardware testing caught it
+
+Every `GetX(ctx, id)` method's `ErrNotFound` detection assumed the
+bridge reports "not found" as a 2xx response with an empty `data` array
+— the only behavior documented or inferable from the spec sources above.
+Building [`huectl`](cmd/huectl)'s integration tests against a real
+bridge (not just the httptest fakes the unit test suite uses) surfaced
+the actual behavior: a GET on a syntactically valid but nonexistent
+resource ID returns **HTTP 404** with `{"errors":[{"description":"Not
+Found"}]}` — no `data` field at all. Since `decodeEnvelope` returned
+early on any non-empty `errors` array *before* a caller's own
+empty-`data` check could run, `ErrNotFound` was never actually reachable
+for this case — every `GetX` method returned an opaque `*APIError`
+instead, despite the package's own doc comment promising `ErrNotFound`
+for exactly this scenario.
+
+Fixed in `decodeEnvelope` (`errors.go`): a 404 status with a non-empty
+`errors` array now wraps both `ErrNotFound` and the `*APIError`, so
+`errors.Is(err, ErrNotFound)` works as documented while `errors.As(err,
+&apiErr)` still recovers the bridge's own message. Each `GetX` method's
+existing empty-`data` check is unchanged, as a second detection path for
+any endpoint that does respond with the originally-assumed 2xx/empty-data
+shape instead. No API changed — existing callers checking either
+`ErrNotFound` or `*APIError` keep working; `ErrNotFound` checks just
+start actually matching.
+
+This is the first confirmed case, across this project's entire build,
+where real-hardware behavior diverged from every available written
+source (official docs included) in a way that broke a documented
+guarantee. It's also the reason `huectl`'s own integration tests exist
+— see [cmd/huectl's README](cmd/huectl/README.md#testing).
+
 ## How coverage is measured
 
 - **Resource-type coverage** (45/45): counts a resource type as

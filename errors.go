@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 )
 
 // linkButtonNotPressed is the legacy numeric error type the bridge returns
@@ -12,9 +13,14 @@ import (
 // pressed yet.
 const linkButtonNotPressed = 101
 
-// ErrNotFound is returned when a requested resource does not exist on the
-// bridge (the bridge returned an empty data set for a specific resource
-// ID).
+// ErrNotFound is returned when a requested resource does not exist on
+// the bridge. Confirmed live against a real bridge: a GET on a
+// syntactically valid but nonexistent resource ID returns HTTP 404 with
+// an error envelope ({"errors":[{"description":"Not Found"}]}, no "data"
+// field at all), not the 2xx-with-empty-data response this package
+// originally assumed — decodeEnvelope detects the 404 case; each GetX
+// method's own empty-data check remains as a second detection path for
+// endpoints that do respond with a 2xx/empty-data shape instead.
 var ErrNotFound = errors.New("huesdk: resource not found")
 
 // APIError represents an error returned by the bridge itself, either from
@@ -74,10 +80,14 @@ func decodeEnvelope[T any](r io.Reader, statusCode int) (envelope[T], error) {
 		return envelope[T]{}, fmt.Errorf("huesdk: decode response: %w", err)
 	}
 	if len(env.Errors) > 0 {
-		return envelope[T]{}, fmt.Errorf("huesdk: bridge error: %w", &APIError{
+		apiErr := &APIError{
 			Description: env.Errors[0].Description,
 			StatusCode:  statusCode,
-		})
+		}
+		if statusCode == http.StatusNotFound {
+			return envelope[T]{}, fmt.Errorf("huesdk: bridge error: %w: %w", ErrNotFound, apiErr)
+		}
+		return envelope[T]{}, fmt.Errorf("huesdk: bridge error: %w", apiErr)
 	}
 	return env, nil
 }
