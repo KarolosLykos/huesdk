@@ -152,7 +152,7 @@ func TestUpdateLight_Success(t *testing.T) {
 		gotMethod = r.Method
 		gotPath = r.URL.Path
 		body, _ := io.ReadAll(r.Body)
-		json.Unmarshal(body, &gotBody)
+		_ = json.Unmarshal(body, &gotBody)
 		w.Write([]byte(`{"errors":[],"data":[{"rid":"light-1","rtype":"light"}]}`))
 	})
 

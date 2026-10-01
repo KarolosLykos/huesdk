@@ -1,0 +1,18 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard
+  settings:
+    errcheck:
+      exclude-functions:
+        - (io.Closer).Close
+        - (net.Listener).Close
+        - (net.Conn).Close
+        - (net/http.ResponseWriter).Write
+        - (*github.com/karoloslykos/huesdk.EntertainmentStream).Close
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
