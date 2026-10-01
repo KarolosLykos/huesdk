@@ -110,6 +110,14 @@ Flags and `--data`/`--file` can be combined — flags are applied after
 the JSON body is decoded, so they override or supplement specific
 fields rather than replacing the whole body.
 
+Add `--dry-run` to any `create`/`update` to print the exact request body
+instead of sending it — no bridge connection needed, so it works even
+without `huectl login`:
+
+```sh
+huectl room create --name Kitchen --device <device-id> --dry-run
+```
+
 `delete` takes just an id. A few resources have one-off actions instead
 of (or alongside) the usual verbs — `huectl device identify <id>`,
 `huectl homekit reset <id>`, `huectl scene recall <id>`, `huectl

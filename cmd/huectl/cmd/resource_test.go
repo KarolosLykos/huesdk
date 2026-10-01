@@ -163,6 +163,31 @@ func TestResourceCreateCmd_DataFlag(t *testing.T) {
 	}
 }
 
+func TestResourceCreateCmd_DryRun(t *testing.T) {
+	// No HUE_BRIDGE_ADDR/HUE_APP_KEY set at all: --dry-run must not
+	// require a resolvable connection.
+	called := false
+	cmd := resourceCreateCmd(CreateConfig[fakeCreate]{
+		Use: "create", Short: "Create an item", ResourceName: "item",
+		Create: func(context.Context, *huesdk.Client, fakeCreate) (huesdk.ResourceRef, error) {
+			called = true
+			return huesdk.ResourceRef{}, nil
+		},
+	})
+
+	out := execCmd(t, cmd, "--dry-run", "--data", `{"name":"Preview Me"}`)
+	if called {
+		t.Error("Create callback ran under --dry-run")
+	}
+	var got fakeCreate
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("json.Unmarshal() error = %v; output = %q", err, out)
+	}
+	if got.Name != "Preview Me" {
+		t.Errorf("got.Name = %q, want %q", got.Name, "Preview Me")
+	}
+}
+
 func TestResourceCreateCmd_ExtraFlags(t *testing.T) {
 	t.Setenv("HUE_BRIDGE_ADDR", "192.0.2.1")
 	t.Setenv("HUE_APP_KEY", "key")
@@ -253,5 +278,31 @@ func TestResourceUpdateCmd_JSON(t *testing.T) {
 	}
 	if ref.RID != "abc" {
 		t.Errorf("ref.RID = %q, want %q", ref.RID, "abc")
+	}
+}
+
+func TestResourceUpdateCmd_DryRun(t *testing.T) {
+	// No HUE_BRIDGE_ADDR/HUE_APP_KEY set at all: --dry-run must not
+	// require a resolvable connection.
+	called := false
+	cmd := resourceUpdateCmd(UpdateConfig[fakeUpdate]{
+		Use: "update", Short: "Update an item", ResourceName: "item",
+		Update: func(context.Context, *huesdk.Client, string, fakeUpdate) (huesdk.ResourceRef, error) {
+			called = true
+			return huesdk.ResourceRef{}, nil
+		},
+	})
+
+	name := "Preview Update"
+	out := execCmd(t, cmd, "abc", "--data", `{"name":"`+name+`"}`, "--dry-run")
+	if called {
+		t.Error("Update callback ran under --dry-run")
+	}
+	var got fakeUpdate
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("json.Unmarshal() error = %v; output = %q", err, out)
+	}
+	if got.Name == nil || *got.Name != name {
+		t.Errorf("got.Name = %v, want %q", got.Name, name)
 	}
 }

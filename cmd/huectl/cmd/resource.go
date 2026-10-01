@@ -122,22 +122,27 @@ type CreateConfig[C any] struct {
 // populate it) plus any resource-specific convenience flags.
 func resourceCreateCmd[C any](cfg CreateConfig[C]) *cobra.Command {
 	var data, file string
+	var dryRun bool
 	cmd := &cobra.Command{
 		Use:   cfg.Use,
 		Short: cfg.Short,
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			format, err := resolveOutput()
-			if err != nil {
-				return err
-			}
-
 			var body C
 			if err := decodeBody(&body, data, file); err != nil {
 				return err
 			}
 			if cfg.ApplyFlags != nil {
 				cfg.ApplyFlags(cmd, &body)
+			}
+
+			if dryRun {
+				return writeJSON(cmd.OutOrStdout(), body)
+			}
+
+			format, err := resolveOutput()
+			if err != nil {
+				return err
 			}
 
 			conn, err := resolveConnection(flagAddr, flagKey)
@@ -157,6 +162,7 @@ func resourceCreateCmd[C any](cfg CreateConfig[C]) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&data, "data", "", "JSON body for the new resource")
 	cmd.Flags().StringVar(&file, "file", "", "path to a JSON file for the new resource body")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print the request body that would be sent, without sending it or needing a bridge connection")
 	if cfg.ExtraFlags != nil {
 		cfg.ExtraFlags(cmd.Flags())
 	}
@@ -186,22 +192,27 @@ type UpdateConfig[U any] struct {
 // genuinely optional.
 func resourceUpdateCmd[U any](cfg UpdateConfig[U]) *cobra.Command {
 	var data, file string
+	var dryRun bool
 	cmd := &cobra.Command{
 		Use:   cfg.Use + " <id>",
 		Short: cfg.Short,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			format, err := resolveOutput()
-			if err != nil {
-				return err
-			}
-
 			var body U
 			if err := decodeBody(&body, data, file); err != nil {
 				return err
 			}
 			if cfg.ApplyFlags != nil {
 				cfg.ApplyFlags(cmd, &body)
+			}
+
+			if dryRun {
+				return writeJSON(cmd.OutOrStdout(), body)
+			}
+
+			format, err := resolveOutput()
+			if err != nil {
+				return err
 			}
 
 			conn, err := resolveConnection(flagAddr, flagKey)
@@ -221,6 +232,7 @@ func resourceUpdateCmd[U any](cfg UpdateConfig[U]) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&data, "data", "", "JSON body with fields to update")
 	cmd.Flags().StringVar(&file, "file", "", "path to a JSON file with fields to update")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print the request body that would be sent, without sending it or needing a bridge connection")
 	if cfg.ExtraFlags != nil {
 		cfg.ExtraFlags(cmd.Flags())
 	}
