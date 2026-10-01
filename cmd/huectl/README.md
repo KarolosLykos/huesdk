@@ -132,11 +132,22 @@ without `huectl login`:
 huectl room create --name Kitchen --device <device-id> --dry-run
 ```
 
-`delete` takes just an id. A few resources have one-off actions instead
-of (or alongside) the usual verbs — `huectl device identify <id>`,
-`huectl homekit reset <id>`, `huectl scene recall <id>`, `huectl
-zigbee-device-discovery search <id>` — each documented in its own
-`--help`.
+`delete` takes an id and prompts for confirmation
+(`Delete room <id>? [y/N]`) before sending the request. Pass `--yes`/`-y`
+to skip the prompt for scripting — in a non-interactive session (stdin
+isn't a terminal, e.g. piped or run from a script), `delete` refuses
+outright without `--yes` rather than silently proceeding or hanging:
+
+```sh
+huectl room delete <id>          # prompts
+huectl room delete <id> --yes    # no prompt
+```
+
+A few resources have one-off actions instead of (or alongside) the usual
+verbs — `huectl device identify <id>`, `huectl homekit reset <id>`,
+`huectl scene recall <id>`, `huectl zigbee-device-discovery search
+<id>` — each documented in its own `--help`. These aren't destructive
+the way `delete` is, so they don't prompt.
 
 ## Entertainment streaming
 

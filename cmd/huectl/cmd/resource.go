@@ -247,9 +247,48 @@ func resourceUpdateCmd[U any](cfg UpdateConfig[U]) *cobra.Command {
 	return cmd
 }
 
-// resourceDeleteCmd builds a "delete <id>" subcommand.
+// resourceDeleteCmd builds a "delete <id>" subcommand. It prompts for
+// confirmation before deleting unless --yes is given; see confirmDelete
+// for the non-interactive-session behavior.
 func resourceDeleteCmd(use, short, resourceName string, del func(context.Context, *huesdk.Client, string) (huesdk.ResourceRef, error)) *cobra.Command {
-	return resourceActionCmd(use, short, "deleted", resourceName, del)
+	var yes bool
+	cmd := &cobra.Command{
+		Use:   use + " <id>",
+		Short: short,
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if !yes {
+				ok, err := confirmDelete(cmd, resourceName, args[0])
+				if err != nil {
+					return err
+				}
+				if !ok {
+					fmt.Fprintln(cmd.OutOrStdout(), "aborted")
+					return nil
+				}
+			}
+
+			format, err := resolveOutput()
+			if err != nil {
+				return err
+			}
+			conn, err := resolveConnection(flagAddr, flagKey)
+			if err != nil {
+				return err
+			}
+			ref, err := del(cmd.Context(), conn.Client(), args[0])
+			if err != nil {
+				return wrapBridgeError(err, resourceNoun(cmd))
+			}
+			if format == "json" {
+				return writeJSON(cmd.OutOrStdout(), ref)
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "deleted %s %s\n", resourceName, ref.RID)
+			return nil
+		},
+	}
+	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
+	return cmd
 }
 
 // resourceActionCmd builds a "<use> <id>" subcommand for a mutation that

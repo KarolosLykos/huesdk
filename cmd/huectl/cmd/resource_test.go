@@ -138,7 +138,9 @@ func TestResourceDeleteCmd(t *testing.T) {
 		},
 	)
 
-	out := execCmd(t, cmd, "xyz")
+	// --yes skips the confirmation prompt entirely; see confirm_test.go
+	// for the prompt/non-interactive behavior itself.
+	out := execCmd(t, cmd, "xyz", "--yes")
 	if !strings.Contains(out, "xyz") {
 		t.Errorf("output = %q, want it to mention the deleted id", out)
 	}
