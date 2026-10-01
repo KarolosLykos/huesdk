@@ -185,6 +185,21 @@ go test ./...
 
 Commands are tested through their Cobra wiring with fake (non-network)
 callbacks — see `cmd/resource_test.go` in the source — plus unit tests
-for the config file and connection-resolution precedence. There's no
-integration test suite against a real bridge yet, unlike the main
-library module.
+for the config file and connection-resolution precedence.
+
+A small real-bridge integration suite also exists (`cmd/integration_test.go`,
+excluded by the `integration` build tag), matching the main library
+module's own pattern:
+
+```sh
+HUE_BRIDGE_ADDR=192.168.1.10 HUE_APP_KEY=your-app-key \
+    go test -tags=integration ./... -run Integration -v
+```
+
+Every test in it is read-only (list/get) — none of them create, update,
+or delete anything, so it's safe to run against a bridge with real,
+in-use resources. It caught a real bug the fake-callback unit tests
+couldn't: the main library's `ErrNotFound` detection never actually
+fired against a real bridge's 404 response — see
+[API_STATUS.md](../../API_STATUS.md#errnotfound-was-broken-for-every-getx-method-until-real-hardware-testing-caught-it)
+for the full story.
