@@ -21,14 +21,15 @@ them automatically.
 
 With --addr and --key already known (e.g. from a previous registration),
 login just saves them directly -- no discovery or link-button press
-needed:
-
-  huectl login --addr 192.168.1.10 --key <application-key>
+needed.
 
 Without --key, login discovers a bridge (using --addr directly if given,
 otherwise trying mDNS, then cloud discovery) and walks through the
 link-button registration flow, which requires physically pressing the
 bridge's link button within the printed window.`,
+	Example: `  huectl login
+  huectl login --addr 192.168.1.10
+  huectl login --addr 192.168.1.10 --key <application-key>`,
 	RunE: runLogin,
 }
 

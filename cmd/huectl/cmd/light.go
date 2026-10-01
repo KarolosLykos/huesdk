@@ -35,6 +35,9 @@ func init() {
 		ApplyFlags: func(cmd *cobra.Command, body *huesdk.LightUpdate) {
 			applyOnOffFlag(cmd, &body.On)
 		},
+		Example: `  huectl light update <id> --on
+  huectl light update <id> --off
+  huectl light update <id> --data '{"dimming":{"brightness":40},"color_temperature":{"mirek":366}}'`,
 	}))
 }
 

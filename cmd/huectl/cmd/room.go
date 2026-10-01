@@ -43,6 +43,8 @@ func init() {
 				body.Children = children
 			}
 		},
+		Example: `  huectl room create --name Kitchen --archetype kitchen --device <device-id>
+  huectl room create --name Kitchen --device <device-id-1> --device <device-id-2>`,
 	}))
 
 	roomCmd.AddCommand(resourceUpdateCmd(UpdateConfig[huesdk.RoomUpdate]{

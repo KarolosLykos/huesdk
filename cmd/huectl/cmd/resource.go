@@ -115,6 +115,9 @@ type CreateConfig[C any] struct {
 	// ApplyFlags, if set, runs after --data/--file is decoded into
 	// body, letting any ExtraFlags override or supplement it.
 	ApplyFlags func(cmd *cobra.Command, body *C)
+	// Example, if set, is shown verbatim under "Examples:" in --help.
+	// Indent each line by two spaces, Cobra's own convention.
+	Example string
 }
 
 // resourceCreateCmd builds a "create" subcommand for resource type C,
@@ -124,9 +127,10 @@ func resourceCreateCmd[C any](cfg CreateConfig[C]) *cobra.Command {
 	var data, file string
 	var dryRun bool
 	cmd := &cobra.Command{
-		Use:   cfg.Use,
-		Short: cfg.Short,
-		Args:  cobra.NoArgs,
+		Use:     cfg.Use,
+		Short:   cfg.Short,
+		Example: cfg.Example,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var body C
 			if err := decodeBody(&body, data, file); err != nil {
@@ -183,6 +187,9 @@ type UpdateConfig[U any] struct {
 	// ApplyFlags, if set, runs after --data/--file is decoded into
 	// body, letting any ExtraFlags override or supplement it.
 	ApplyFlags func(cmd *cobra.Command, body *U)
+	// Example, if set, is shown verbatim under "Examples:" in --help.
+	// Indent each line by two spaces, Cobra's own convention.
+	Example string
 }
 
 // resourceUpdateCmd builds an "update <id>" subcommand for resource
@@ -194,9 +201,10 @@ func resourceUpdateCmd[U any](cfg UpdateConfig[U]) *cobra.Command {
 	var data, file string
 	var dryRun bool
 	cmd := &cobra.Command{
-		Use:   cfg.Use + " <id>",
-		Short: cfg.Short,
-		Args:  cobra.ExactArgs(1),
+		Use:     cfg.Use + " <id>",
+		Short:   cfg.Short,
+		Example: cfg.Example,
+		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var body U
 			if err := decodeBody(&body, data, file); err != nil {

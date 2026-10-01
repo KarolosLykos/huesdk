@@ -8,6 +8,10 @@ organized noun-verb (`huectl <resource> <verb>`), the same way `gh` and
 `docker` are: `huectl light list`, `huectl room create --name Kitchen`,
 `huectl entertainment-configuration stream <id>`.
 
+When in doubt, run `huectl <resource> <verb> --help` — every command
+that takes a non-trivial body or flags shows runnable example
+invocations under its own "Examples:" section.
+
 ## Install
 
 ```sh

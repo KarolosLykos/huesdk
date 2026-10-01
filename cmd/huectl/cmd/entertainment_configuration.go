@@ -55,6 +55,11 @@ func init() {
 				body.ConfigurationType = v
 			}
 		},
+		Example: `  huectl entertainment-configuration create --name "Living Room TV" --type screen --data '{
+    "locations": {"service_locations": [
+      {"service": {"rid": "<entertainment-id>", "rtype": "entertainment"}, "positions": [{"x": 0, "y": 1, "z": 0}]}
+    ]}
+  }'`,
 	})
 	createCmd.Long = `Create an entertainment configuration.
 
@@ -62,13 +67,7 @@ Locations (which lights participate and where they're positioned) is too
 structured for flags, so this command only accepts it via --data/--file.
 Locations must reference each light's entertainment service (RType
 "entertainment", from "huectl entertainment list"), not the light
-resource itself:
-
-  huectl entertainment-configuration create --name "Living Room TV" --type screen --data '{
-    "locations": {"service_locations": [
-      {"service": {"rid": "<entertainment-id>", "rtype": "entertainment"}, "positions": [{"x": 0, "y": 1, "z": 0}]}
-    ]}
-  }'`
+resource itself.`
 	entertainmentConfigurationCmd.AddCommand(createCmd)
 
 	entertainmentConfigurationCmd.AddCommand(resourceUpdateCmd(UpdateConfig[huesdk.EntertainmentConfigurationUpdate]{
