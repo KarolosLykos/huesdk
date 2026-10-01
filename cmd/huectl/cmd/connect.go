@@ -53,7 +53,11 @@ func resolveConnection(flagAddr, flagKey string) (*connection, error) {
 	return conn, nil
 }
 
-// Client builds a huesdk.Client for this connection.
+// Client builds a huesdk.Client for this connection. With --verbose
+// set, every request it makes is dumped to stderr; see verbose.go.
 func (c *connection) Client() *huesdk.Client {
+	if flagVerbose {
+		return huesdk.New(c.Addr, huesdk.WithApplicationKey(c.AppKey), huesdk.WithHTTPClient(verboseHTTPClient()))
+	}
 	return huesdk.New(c.Addr, huesdk.WithApplicationKey(c.AppKey))
 }

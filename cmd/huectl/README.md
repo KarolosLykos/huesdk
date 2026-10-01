@@ -76,6 +76,16 @@ mutations:
 huectl light list --output json | jq '.[] | select(.on.on) | .metadata.name'
 ```
 
+Pass `--verbose`/`-v` to dump every raw HTTP request and response to
+stderr instead (stdout stays clean, so it composes with `--output
+json`/`jq`). This includes your application key in the
+`Hue-Application-Key` header, same as `curl -v` would show an
+`Authorization` header — don't paste `--verbose` output into a bug
+report or chat without redacting it first. It only covers requests made
+through an already-connected `*Client` (list/get/create/update/delete,
+entertainment streaming's REST calls); `huectl login`'s discovery and
+registration requests aren't covered.
+
 ## Reading and listing
 
 Every resource supports `list` and `get <id>`:
