@@ -180,6 +180,23 @@ huectl entertainment-configuration stop <id>
 `huectl entertainment-configuration start`/`stop` plus the library's
 `EntertainmentStream.Send` directly if you're driving your own content.
 
+## Shell completion
+
+`huectl` gets tab completion for free from Cobra — every subcommand,
+flag, and `--output`/`--yes` value completes, nothing in this repo had
+to be written for it. Try it immediately for the current shell session
+only:
+
+```sh
+source <(huectl completion bash)   # or: zsh, fish
+```
+
+To install it permanently instead of re-sourcing it every session, run
+`huectl completion <your-shell> --help` — it prints the exact one-time
+setup command for your shell and OS (e.g. where to write the generated
+script on Linux vs macOS). `bash`, `zsh`, `fish`, and `powershell` are
+all supported.
+
 ## Why a separate module?
 
 `huectl` depends on [Cobra](https://github.com/spf13/cobra), which
