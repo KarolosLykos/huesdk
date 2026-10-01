@@ -11,6 +11,9 @@
 //
 //	HUE_BRIDGE_ADDR=192.168.1.10 HUE_APP_KEY=your-app-key \
 //	    go run ./examples/library/connect-with-key
+//
+// For the same pattern without writing any Go, see "huectl login
+// --addr --key" in cmd/huectl.
 package main
 
 import (

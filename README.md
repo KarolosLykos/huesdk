@@ -61,17 +61,33 @@ for _, l := range lights {
 See [Examples](#examples) for a complete, runnable version of this flow,
 and more.
 
+## huectl: the command-line client
+
+[`cmd/huectl`](cmd/huectl) is a full CLI built on this library — `huectl
+login` once (discovery + link-button registration, or `--addr`/`--key`
+for an already-known bridge), then every one of the 45 CLIP v2 resource
+types is a subcommand: `huectl light list`, `huectl room create --name
+Kitchen`, `huectl entertainment-configuration stream <id>`, and so on.
+
+```sh
+go install github.com/karoloslykos/huesdk/cmd/huectl@latest
+huectl login
+huectl light list
+```
+
+It's a separate Go module (its own `go.mod`, depending on this one via a
+local `replace` during development) specifically so Cobra and its
+dependencies never show up in `go.sum` for anyone who just `go get`s
+huesdk as a library. See [`cmd/huectl/README.md`](cmd/huectl/README.md)
+for the full command reference, connection precedence, and output
+formats.
+
 ## Examples
 
-Runnable example programs live under `examples/`, organized by how
-you'd consume huesdk:
-
-- `examples/library/` — using huesdk as a Go library (the only populated
-  folder for now; `examples/tui/` and `examples/cmd/` are reserved for
-  future terminal-UI and CLI examples).
-
-Each example under `examples/library/` is small and focused on one
-thing:
+Runnable example programs demonstrating huesdk as a *library* (as
+opposed to huectl, above, which is a full application) live under
+`examples/library/`; `examples/tui/` is reserved for a future
+terminal-UI example. Each one is small and focused on one thing:
 
 - [`discovery`](examples/library/discovery) — the three ways to locate a
   bridge (mDNS, cloud, manual IP) and the link-button registration flow.

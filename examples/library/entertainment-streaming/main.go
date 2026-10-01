@@ -26,6 +26,9 @@
 // left behind. Recover from that with:
 //
 //	go run ./examples/library/entertainment-streaming -cleanup [bridge-ip]
+//
+// For the same flow without writing any Go, see
+// "huectl entertainment-configuration stream" in cmd/huectl.
 package main
 
 import (

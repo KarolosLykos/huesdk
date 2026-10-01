@@ -15,6 +15,9 @@
 // Registration only needs to happen once per application, not on every
 // run — see connect-with-key for how a real application would reuse a
 // saved application key instead of repeating this flow.
+//
+// For the same flow without writing any Go, see "huectl login" in
+// cmd/huectl.
 package main
 
 import (
