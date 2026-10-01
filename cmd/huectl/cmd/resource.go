@@ -229,6 +229,13 @@ func resourceUpdateCmd[U any](cfg UpdateConfig[U]) *cobra.Command {
 
 // resourceDeleteCmd builds a "delete <id>" subcommand.
 func resourceDeleteCmd(use, short, resourceName string, del func(context.Context, *huesdk.Client, string) (huesdk.ResourceRef, error)) *cobra.Command {
+	return resourceActionCmd(use, short, "deleted", resourceName, del)
+}
+
+// resourceActionCmd builds a "<use> <id>" subcommand for a mutation that
+// takes no body beyond the resource ID (e.g. ResetHomekit, ResetMatter).
+// verb prefixes the printed confirmation ("<verb> <resourceName> <id>").
+func resourceActionCmd(use, short, verb, resourceName string, action func(context.Context, *huesdk.Client, string) (huesdk.ResourceRef, error)) *cobra.Command {
 	return &cobra.Command{
 		Use:   use + " <id>",
 		Short: short,
@@ -242,14 +249,14 @@ func resourceDeleteCmd(use, short, resourceName string, del func(context.Context
 			if err != nil {
 				return err
 			}
-			ref, err := del(cmd.Context(), conn.Client(), args[0])
+			ref, err := action(cmd.Context(), conn.Client(), args[0])
 			if err != nil {
 				return err
 			}
 			if format == "json" {
 				return writeJSON(cmd.OutOrStdout(), ref)
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "deleted %s %s\n", resourceName, ref.RID)
+			fmt.Fprintf(cmd.OutOrStdout(), "%s %s %s\n", verb, resourceName, ref.RID)
 			return nil
 		},
 	}
