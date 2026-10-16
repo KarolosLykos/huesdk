@@ -125,6 +125,9 @@ under `examples/library/`. Each one is small and focused on one thing:
   the full, more advanced real-time Entertainment streaming flow: create
   a configuration, start a session, open the DTLS connection, and stream
   color frames, with cleanup handling.
+- [`eventstream`](examples/library/eventstream) — subscribing to the
+  bridge's live feed of resource changes and printing them as they
+  happen, instead of polling.
 
 All but `discovery` expect `HUE_BRIDGE_ADDR` and `HUE_APP_KEY` already
 set in the environment — run `discovery` once first if you don't have
