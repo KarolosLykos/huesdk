@@ -38,3 +38,21 @@ jobs:
         with:
           version: v2.14.0
           working-directory: cmd/huectl
+
+  test-huetui:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cmd/huetui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test ./... -race -cover
+      - uses: golangci/golangci-lint-action@v6
+        with:
+          version: v2.14.0
+          working-directory: cmd/huetui
