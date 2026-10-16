@@ -15,11 +15,23 @@ type page interface {
 	Title() string
 }
 
-// pushMsg asks Model to push a new page on top of the stack.
-type pushMsg struct{ page page }
+// pushMsg asks Model to push a new page on top of the stack, then run
+// then (if non-nil) once the page is actually on the stack. then is for
+// a page that needs an async kickoff fetch right after being pushed
+// (e.g. an info view's on-demand extra fetch) -- running it only after
+// the append, in the same Update call, avoids a race against the result
+// arriving before the page exists to receive it.
+type pushMsg struct {
+	page page
+	then tea.Cmd
+}
 
 func push(p page) tea.Cmd {
-	return func() tea.Msg { return pushMsg{page: p} }
+	return pushWith(p, nil)
+}
+
+func pushWith(p page, then tea.Cmd) tea.Cmd {
+	return func() tea.Msg { return pushMsg{page: p, then: then} }
 }
 
 // popMsg asks Model to pop the current page off the stack, returning to

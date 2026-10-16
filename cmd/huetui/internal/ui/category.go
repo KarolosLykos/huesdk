@@ -7,7 +7,6 @@ import (
 
 	"github.com/charmbracelet/bubbles/table"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -52,7 +51,7 @@ type groupInfo struct {
 func roomGroupInfo(r huesdk.Room) groupInfo { return groupInfo{id: r.ID, name: r.Metadata.Name} }
 func zoneGroupInfo(z huesdk.Zone) groupInfo { return groupInfo{id: z.ID, name: z.Metadata.Name} }
 
-// -- tabs --
+// -- categories --
 
 type tabKind int
 
@@ -79,10 +78,12 @@ func (k tabKind) label() string {
 	}
 }
 
-// tabsPage is the bottom of the navigation stack: the four resource
-// lists, switchable with 1-4/tab/shift+tab, each with its own quick
-// action (space) and detail view (enter).
-type tabsPage struct {
+// categoryPage is the permanent bottom of the navigation stack: the four
+// resource lists. Which one is active is driven entirely by the
+// sidebar (see dashboard.go's syncCategoryFromSidebar) -- categoryPage
+// itself no longer switches its own active tab or owns a tab bar; that
+// moved to the sidebar when huetui grew the multi-pane dashboard.
+type categoryPage struct {
 	client *huesdk.Client
 	snap   snapshot
 
@@ -106,8 +107,8 @@ type tabsPage struct {
 	message       string
 }
 
-func newTabsPage(client *huesdk.Client, snap snapshot, width, height int) *tabsPage {
-	p := &tabsPage{
+func newCategoryPage(client *huesdk.Client, snap snapshot, width, height int) *categoryPage {
+	p := &categoryPage{
 		client: client,
 		rooms: newSimpleTable("Name",
 			table.Column{Title: "State", Width: colStateWidth},
@@ -131,9 +132,9 @@ func newTabsPage(client *huesdk.Client, snap snapshot, width, height int) *tabsP
 	return p
 }
 
-func (p *tabsPage) Title() string { return "" }
+func (p *categoryPage) Title() string { return p.active.label() }
 
-func (p *tabsPage) setSnapshot(snap snapshot) {
+func (p *categoryPage) setSnapshot(snap snapshot) {
 	p.snap = snap
 	p.roomByDevice = deviceRoom(snap.rooms)
 	p.zonesByDevice = deviceZones(snap.zones)
@@ -156,7 +157,7 @@ func (p *tabsPage) setSnapshot(snap snapshot) {
 	p.rebuildScenesTable()
 }
 
-func (p *tabsPage) roomNamesFor(lights []huesdk.Light) []string {
+func (p *categoryPage) roomNamesFor(lights []huesdk.Light) []string {
 	names := make([]string, len(lights))
 	for i, l := range lights {
 		if roomID, ok := p.roomByDevice[l.Owner.RID]; ok {
@@ -166,12 +167,12 @@ func (p *tabsPage) roomNamesFor(lights []huesdk.Light) []string {
 	return names
 }
 
-func (p *tabsPage) rebuildRoomsTable() {
+func (p *categoryPage) rebuildRoomsTable() {
 	rows := make([]table.Row, len(p.snap.rooms))
 	for i, r := range p.snap.rooms {
 		gl, found := groupedLightFor(p.snap.groupedLights, r.ID)
 		rows[i] = table.Row{
-			r.Metadata.Name,
+			iconRoom + " " + r.Metadata.Name,
 			groupStateCell(gl, found),
 			dimmingBar(groupDimming(gl, found)),
 			fmt.Sprintf("%d", len(p.roomMembers[r.ID])),
@@ -180,12 +181,12 @@ func (p *tabsPage) rebuildRoomsTable() {
 	p.rooms.SetRows(rows)
 }
 
-func (p *tabsPage) rebuildZonesTable() {
+func (p *categoryPage) rebuildZonesTable() {
 	rows := make([]table.Row, len(p.snap.zones))
 	for i, z := range p.snap.zones {
 		gl, found := groupedLightFor(p.snap.groupedLights, z.ID)
 		rows[i] = table.Row{
-			z.Metadata.Name,
+			iconZone + " " + z.Metadata.Name,
 			groupStateCell(gl, found),
 			dimmingBar(groupDimming(gl, found)),
 			fmt.Sprintf("%d", len(p.zoneMembers[z.ID])),
@@ -194,7 +195,7 @@ func (p *tabsPage) rebuildZonesTable() {
 	p.zones.SetRows(rows)
 }
 
-func (p *tabsPage) rebuildScenesTable() {
+func (p *categoryPage) rebuildScenesTable() {
 	rows := make([]table.Row, len(p.snap.scenes))
 	for i, s := range p.snap.scenes {
 		groupName := "—"
@@ -203,7 +204,7 @@ func (p *tabsPage) rebuildScenesTable() {
 		} else if name, ok := p.zoneNameByID[s.Group.RID]; ok {
 			groupName = name
 		}
-		rows[i] = table.Row{s.Metadata.Name, groupName, fmt.Sprintf("%d", len(s.Actions))}
+		rows[i] = table.Row{iconScene + " " + s.Metadata.Name, groupName, fmt.Sprintf("%d", len(s.Actions))}
 	}
 	p.scenes.SetRows(rows)
 }
@@ -222,7 +223,7 @@ func groupDimming(gl huesdk.GroupedLight, found bool) *huesdk.Dimming {
 	return gl.Dimming
 }
 
-func (p *tabsPage) Resize(width, height int) {
+func (p *categoryPage) Resize(width, height int) {
 	p.width, p.height = width, height
 	p.rooms.Resize(width, height)
 	p.zones.Resize(width, height)
@@ -230,7 +231,7 @@ func (p *tabsPage) Resize(width, height int) {
 	p.scenes.Resize(width, height)
 }
 
-func (p *tabsPage) Update(msg tea.Msg) (page, tea.Cmd) {
+func (p *categoryPage) Update(msg tea.Msg) (page, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		p.Resize(msg.Width, msg.Height)
@@ -265,7 +266,7 @@ func (p *tabsPage) Update(msg tea.Msg) (page, tea.Cmd) {
 	return p, nil
 }
 
-func (p *tabsPage) handleLightToggled(msg lightToggledMsg) tea.Cmd {
+func (p *categoryPage) handleLightToggled(msg lightToggledMsg) tea.Cmd {
 	delete(p.togglingLights, msg.id)
 	if msg.err != nil {
 		p.message = errorStyle.Render("toggle failed: " + msg.err.Error())
@@ -280,7 +281,7 @@ func (p *tabsPage) handleLightToggled(msg lightToggledMsg) tea.Cmd {
 	return nil
 }
 
-func (p *tabsPage) handleGroupToggled(msg groupToggledMsg) tea.Cmd {
+func (p *categoryPage) handleGroupToggled(msg groupToggledMsg) tea.Cmd {
 	if msg.err != nil {
 		p.message = errorStyle.Render("toggle failed: " + msg.err.Error())
 		return nil
@@ -298,31 +299,8 @@ func (p *tabsPage) handleGroupToggled(msg groupToggledMsg) tea.Cmd {
 	return nil
 }
 
-func (p *tabsPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *categoryPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 	switch msg.String() {
-	case "q":
-		return p, tea.Quit
-	case "1":
-		p.active = tabRooms
-		return p, nil
-	case "2":
-		p.active = tabZones
-		return p, nil
-	case "3":
-		p.active = tabLights
-		return p, nil
-	case "4":
-		p.active = tabScenes
-		return p, nil
-	case "tab":
-		p.active = (p.active + 1) % tabCount
-		return p, nil
-	case "shift+tab":
-		p.active = (p.active - 1 + tabCount) % tabCount
-		return p, nil
-	case "r":
-		p.message = ""
-		return p, fetchSnapshotCmd(p.client)
 	case "n":
 		if p.active == tabRooms {
 			return p, push(newRoomCreatePage(p.client, p.unassigned))
@@ -330,6 +308,8 @@ func (p *tabsPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 		return p, nil
 	case "enter":
 		return p, p.openDetail()
+	case "i":
+		return p, p.openInfo()
 	case " ":
 		return p, p.quickAction()
 	default:
@@ -337,7 +317,7 @@ func (p *tabsPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 	}
 }
 
-func (p *tabsPage) openDetail() tea.Cmd {
+func (p *categoryPage) openDetail() tea.Cmd {
 	switch p.active {
 	case tabRooms:
 		if i := p.rooms.Cursor(); i >= 0 && i < len(p.snap.rooms) {
@@ -361,7 +341,31 @@ func (p *tabsPage) openDetail() tea.Cmd {
 	return nil
 }
 
-func (p *tabsPage) quickAction() tea.Cmd {
+func (p *categoryPage) openInfo() tea.Cmd {
+	switch p.active {
+	case tabRooms:
+		if i := p.rooms.Cursor(); i >= 0 && i < len(p.snap.rooms) {
+			r := p.snap.rooms[i]
+			return openRoomInfo(r, len(p.roomMembers[r.ID]))
+		}
+	case tabZones:
+		if i := p.zones.Cursor(); i >= 0 && i < len(p.snap.zones) {
+			z := p.snap.zones[i]
+			return openZoneInfo(z, len(p.zoneMembers[z.ID]))
+		}
+	case tabLights:
+		if light, ok := p.lights.SelectedLight(p.snap.lights); ok {
+			return openLightInfo(p.client, light)
+		}
+	case tabScenes:
+		if i := p.scenes.Cursor(); i >= 0 && i < len(p.snap.scenes) {
+			return openSceneInfo(p.snap.scenes[i])
+		}
+	}
+	return nil
+}
+
+func (p *categoryPage) quickAction() tea.Cmd {
 	switch p.active {
 	case tabRooms:
 		if i := p.rooms.Cursor(); i >= 0 && i < len(p.snap.rooms) {
@@ -383,7 +387,7 @@ func (p *tabsPage) quickAction() tea.Cmd {
 	return nil
 }
 
-func (p *tabsPage) toggleLight(light huesdk.Light) tea.Cmd {
+func (p *categoryPage) toggleLight(light huesdk.Light) tea.Cmd {
 	if p.togglingLights[light.ID] {
 		return nil
 	}
@@ -393,7 +397,7 @@ func (p *tabsPage) toggleLight(light huesdk.Light) tea.Cmd {
 	return toggleLightCmd(p.client, light.ID, !light.On.On)
 }
 
-func (p *tabsPage) toggleGroup(id string) tea.Cmd {
+func (p *categoryPage) toggleGroup(id string) tea.Cmd {
 	gl, found := groupedLightFor(p.snap.groupedLights, id)
 	if !found || gl.On == nil {
 		return nil
@@ -402,7 +406,7 @@ func (p *tabsPage) toggleGroup(id string) tea.Cmd {
 	return toggleGroupCmd(p.client, gl.ID, !gl.On.On)
 }
 
-func (p *tabsPage) delegateToActiveTable(msg tea.Msg) tea.Cmd {
+func (p *categoryPage) delegateToActiveTable(msg tea.Msg) tea.Cmd {
 	var cmd tea.Cmd
 	switch p.active {
 	case tabRooms:
@@ -417,10 +421,8 @@ func (p *tabsPage) delegateToActiveTable(msg tea.Msg) tea.Cmd {
 	return cmd
 }
 
-func (p *tabsPage) View() string {
+func (p *categoryPage) View() string {
 	var b strings.Builder
-	b.WriteString(p.renderTabBar())
-	b.WriteString("\n\n")
 
 	switch p.active {
 	case tabRooms:
@@ -441,28 +443,14 @@ func (p *tabsPage) View() string {
 	return b.String()
 }
 
-func (p *tabsPage) renderTabBar() string {
-	tabs := make([]string, 0, int(tabCount))
-	for k := tabKind(0); k < tabCount; k++ {
-		label := fmt.Sprintf(" %d %s ", k+1, k.label())
-		if k == p.active {
-			tabs = append(tabs, lipgloss.NewStyle().Bold(true).Foreground(hueOnBg).Background(hueAmber).Render(label))
-		} else {
-			tabs = append(tabs, helpStyle.Render(label))
-		}
-	}
-	return strings.Join(tabs, " ")
-}
-
-func (p *tabsPage) helpLine() string {
+func (p *categoryPage) helpLine() string {
 	var b strings.Builder
-	b.WriteString("tab/1-4 switch · ↑/↓ select · enter detail · space ")
+	b.WriteString("↑/↓ select · enter detail · i info · space ")
 	if p.active == tabScenes {
 		b.WriteString("recall")
 	} else {
 		b.WriteString("toggle")
 	}
-	b.WriteString(" · r refresh · q quit")
 	if p.active == tabRooms {
 		b.WriteString(" · n new room")
 	}

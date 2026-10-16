@@ -1,0 +1,467 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/karoloslykos/huesdk"
+)
+
+// minDashboardWidth and minDashboardHeight gate the four-region layout
+// (logo header, sidebar+main row, log strip) -- below this,
+// dashboard.View() shows a "resize your terminal" message instead of
+// cramming everything into too little space. Derived from the logo
+// header (10 rows) + log pane (9 rows) + the smallest usable main content
+// area (categoryPage's own ~10-row chrome plus a handful of visible
+// table rows); tune here if a real terminal run finds the fit still too
+// tight.
+const (
+	minDashboardWidth  = 100
+	minDashboardHeight = 35
+)
+
+const (
+	sidebarOuterWidth = 18
+	logOuterHeight    = 9
+	headerOuterHeight = 10
+)
+
+type focusTarget int
+
+const (
+	focusSidebar focusTarget = iota
+	focusMain
+)
+
+// dashboard is huetui's main screen: a sidebar (Bridge/Rooms/Zones/
+// Lights/Scenes), a main content pane driven by the navigation stack
+// from last session (stack[0] is always *categoryPage; anything pushed
+// on top renders inside this same pane, not full-screen), and a log
+// pane fed by both local actions and a background polling loop that
+// stands in for real push sync until Phase B adds it.
+type dashboard struct {
+	client *huesdk.Client
+	addr   string
+	snap   snapshot
+
+	sidebar sidebar
+	stack   []page
+	log     logPane
+	focus   focusTarget
+
+	width, height      int
+	mainContentRows    int // see padToRows and the mainBox comment in View
+	sidebarContentRows int // keeps sidebarBox's own border closing at the
+	// same row as mainBox's, rather than relying on lipgloss.JoinHorizontal,
+	// which only pads a shorter block with blank space -- it does not
+	// extend that block's own border down to match (verified directly;
+	// see the comment on sidebarBox in View for what that looked like).
+}
+
+func newDashboard(client *huesdk.Client, addr string, snap snapshot, width, height int) *dashboard {
+	d := &dashboard{
+		client:  client,
+		addr:    addr,
+		snap:    snap,
+		sidebar: newSidebar(),
+		stack:   []page{newCategoryPage(client, snap, width, height)},
+		log:     newLogPane(),
+	}
+	d.Resize(width, height)
+	return d
+}
+
+// Init starts the background polling loop. Called once, when Model
+// first creates the dashboard.
+func (d *dashboard) Init() tea.Cmd { return scheduleNextPoll() }
+
+func (d *dashboard) Resize(width, height int) {
+	d.width, d.height = width, height
+	if !d.fits() {
+		return
+	}
+
+	mainWidth := width - sidebarOuterWidth
+	// -2: mainContent() prepends its own section-title line + a blank
+	// line above whatever the top page renders, on top of frame()'s own
+	// header -- the page's internal height budget needs to shrink to
+	// match, the same lesson as last session's frame()-width bug.
+	mainHeight := height - headerOuterHeight - logOuterHeight - 2
+	// -6: frame()'s own border(2)+padding(2)+header-line+blank(2), the
+	// content budget left inside mainBox once frame() wraps it.
+	d.mainContentRows = mainHeight - 6
+	// -4: plainBox has no header line, just border(2)+padding(2) -- so
+	// for sidebarBox's *outer* height to come out equal to mainBox's
+	// (mainHeight), its content needs to be 2 rows taller than
+	// mainContentRows to make up for the header line it doesn't have.
+	d.sidebarContentRows = mainHeight - 4
+
+	d.sidebar.Resize(sidebarOuterWidth)
+	d.log.Resize(width, logOuterHeight)
+
+	resize := tea.WindowSizeMsg{Width: mainWidth, Height: mainHeight}
+	for _, p := range d.stack {
+		_, _ = p.Update(resize)
+	}
+}
+
+func (d *dashboard) fits() bool {
+	return d.width >= minDashboardWidth && d.height >= minDashboardHeight
+}
+
+func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		d.Resize(msg.Width, msg.Height)
+		return nil
+
+	case pollTickMsg:
+		return tea.Batch(fetchSnapshotCmd(d.client), scheduleNextPoll())
+
+	case snapshotLoadedMsg:
+		d.log.appendAll(diffLights(d.snap.lights, msg.snap.lights))
+		d.snap = msg.snap
+		for _, p := range d.stack {
+			_, _ = p.Update(msg)
+		}
+		return nil
+
+	case snapshotErrMsg:
+		for _, p := range d.stack {
+			_, _ = p.Update(msg)
+		}
+		return nil
+
+	case lightToggledMsg:
+		d.logLightToggled(msg)
+		return d.updateTop(msg)
+
+	case groupToggledMsg:
+		d.logGroupToggled(msg)
+		return d.updateTop(msg)
+
+	case sceneRecalledMsg:
+		d.logSceneRecalled(msg)
+		return d.updateTop(msg)
+
+	case lightUpdatedMsg:
+		d.logLightUpdated(msg)
+		return d.updateTop(msg)
+
+	case roomCreatedMsg:
+		d.logRoomCreated(msg)
+		return d.updateTop(msg)
+
+	case pushMsg:
+		d.stack = append(d.stack, msg.page)
+		return msg.then
+
+	case popMsg:
+		if len(d.stack) > 1 {
+			d.stack = d.stack[:len(d.stack)-1]
+		}
+		return nil
+
+	case tea.KeyMsg:
+		return d.handleKey(msg)
+	}
+
+	return d.updateTop(msg)
+}
+
+func (d *dashboard) updateTop(msg tea.Msg) tea.Cmd {
+	if len(d.stack) == 0 {
+		return nil
+	}
+	top := d.stack[len(d.stack)-1]
+	newTop, cmd := top.Update(msg)
+	d.stack[len(d.stack)-1] = newTop
+	return cmd
+}
+
+func (d *dashboard) handleKey(msg tea.KeyMsg) tea.Cmd {
+	switch msg.String() {
+	case "r":
+		return fetchSnapshotCmd(d.client)
+	case "q":
+		if len(d.stack) == 1 {
+			return tea.Quit
+		}
+		return nil
+	}
+
+	if d.focus == focusSidebar {
+		switch msg.String() {
+		case "enter", "right", "l":
+			// Always just moves focus into the main pane, regardless of
+			// which row is selected -- for Bridge, that pane is the
+			// overview card (see bridgeOverview), not the info view;
+			// "i" below is the only thing that opens info.
+			d.focus = focusMain
+			return nil
+		case "i":
+			if d.sidebar.Selected() == sidebarBridge {
+				return openBridgeInfo(d.client, d.addr, d.snap)
+			}
+			return nil
+		default:
+			d.sidebar.handleKey(msg)
+			d.syncCategoryFromSidebar()
+			return nil
+		}
+	}
+
+	// focus == focusMain
+	if len(d.stack) == 1 {
+		switch msg.String() {
+		case "esc", "left", "h":
+			d.focus = focusSidebar
+			return nil
+		}
+		// The Bridge row has no table of its own -- its "page" is just the
+		// overview card in mainContent() -- so only "i" (bridge info) does
+		// anything here; falling through to updateTop() for any other key
+		// would hand it to categoryPage, whose openDetail/openInfo/
+		// quickAction act on whatever resource tab was last active (e.g.
+		// Rooms), not the bridge.
+		if d.sidebar.Selected() == sidebarBridge {
+			if msg.String() == "i" {
+				return openBridgeInfo(d.client, d.addr, d.snap)
+			}
+			return nil
+		}
+	}
+	return d.updateTop(msg)
+}
+
+// syncCategoryFromSidebar updates the bottom of the stack's active
+// resource whenever the sidebar's own cursor moves -- live preview, no
+// separate "confirm" step. This is the one place dashboard reaches into
+// stack[0] by concrete type rather than through the page interface,
+// since this is mutating the bottom page in place, not navigating.
+func (d *dashboard) syncCategoryFromSidebar() {
+	item := d.sidebar.Selected()
+	if item == sidebarBridge {
+		return
+	}
+	if cat, ok := d.stack[0].(*categoryPage); ok {
+		cat.active = item.toTabKind()
+	}
+}
+
+// -- local-action logging --
+//
+// Each case below both logs a "you ..." entry (resolving names from the
+// snapshot) and forwards the same message to the stack's top page,
+// exactly as these messages were already handled before the dashboard
+// existed -- logging is additive, never a replacement.
+
+func (d *dashboard) logLightToggled(msg lightToggledMsg) {
+	name := d.lightName(msg.id)
+	if msg.err != nil {
+		d.log.appendf("you", "toggle %s failed: %s", name, msg.err)
+		return
+	}
+	d.log.appendf("you", "turned %s %s", name, onOff(msg.on))
+}
+
+func (d *dashboard) logGroupToggled(msg groupToggledMsg) {
+	name := d.groupName(msg.id)
+	if msg.err != nil {
+		d.log.appendf("you", "toggle %s failed: %s", name, msg.err)
+		return
+	}
+	d.log.appendf("you", "turned %s %s", name, onOff(msg.on))
+}
+
+func (d *dashboard) logSceneRecalled(msg sceneRecalledMsg) {
+	name := d.sceneName(msg.id)
+	if msg.err != nil {
+		d.log.appendf("you", "recall %s failed: %s", name, msg.err)
+		return
+	}
+	d.log.appendf("you", "recalled scene %s", name)
+}
+
+func (d *dashboard) logLightUpdated(msg lightUpdatedMsg) {
+	name := d.lightName(msg.id)
+	if msg.err != nil {
+		d.log.appendf("you", "update %s failed: %s", name, msg.err)
+		return
+	}
+	d.log.appendf("you", "updated %s", name)
+}
+
+func (d *dashboard) logRoomCreated(msg roomCreatedMsg) {
+	if msg.err != nil {
+		d.log.appendf("you", "create room failed: %s", msg.err)
+		return
+	}
+	d.log.appendf("you", "created a new room")
+}
+
+func (d *dashboard) lightName(id string) string {
+	for _, l := range d.snap.lights {
+		if l.ID == id {
+			return l.Metadata.Name
+		}
+	}
+	return id
+}
+
+// groupName resolves a grouped_light's own ID (not the room/zone ID) to
+// the room or zone it belongs to, via GroupedLight.Owner.
+func (d *dashboard) groupName(groupedLightID string) string {
+	for _, gl := range d.snap.groupedLights {
+		if gl.ID != groupedLightID {
+			continue
+		}
+		for _, r := range d.snap.rooms {
+			if r.ID == gl.Owner.RID {
+				return r.Metadata.Name
+			}
+		}
+		for _, z := range d.snap.zones {
+			if z.ID == gl.Owner.RID {
+				return z.Metadata.Name
+			}
+		}
+	}
+	return groupedLightID
+}
+
+func (d *dashboard) sceneName(id string) string {
+	for _, s := range d.snap.scenes {
+		if s.ID == id {
+			return s.Metadata.Name
+		}
+	}
+	return id
+}
+
+// -- view --
+
+func (d *dashboard) View() string {
+	if !d.fits() {
+		return fmt.Sprintf("\nterminal too small -- need at least %dx%d, currently %dx%d\n",
+			minDashboardWidth, minDashboardHeight, d.width, d.height)
+	}
+
+	header := d.renderHeader()
+
+	// Both boxes' *content* is padded to a row count chosen so their
+	// outer rendered heights come out equal (mainHeight). This matters:
+	// lipgloss.JoinHorizontal only pads a shorter block with blank
+	// space, it does not extend that block's own border down to match --
+	// so without this, sidebarBox's border closes early and the rest of
+	// the row is just a blank gap, not a sidebar that "reaches" the log
+	// pane. Pre-equalizing the heights here means JoinHorizontal has
+	// nothing to pad and both borders close on the same line.
+	sidebarBox := plainBoxColored(sidebarOuterWidth, hueBlue, padToRows(d.sidebar.View(d.focus == focusSidebar), d.sidebarContentRows))
+	mainBox := frameColored(d.width-sidebarOuterWidth, huePink, d.addr, padToRows(d.mainContent(), d.mainContentRows))
+	topRow := lipgloss.JoinHorizontal(lipgloss.Top, sidebarBox, mainBox)
+
+	// -6 here mirrors frame()'s own header+blank-line cost (border+padding
+	// is 4, +2 for this manually-rendered title) so this box's content
+	// budget matches what frame() would have given it.
+	logBox := plainBoxColored(d.width, hueGreen, titleStyle.Render("Activity")+"\n\n"+d.log.View(logOuterHeight-6))
+
+	return lipgloss.JoinVertical(lipgloss.Left, header, topRow, logBox)
+}
+
+// renderHeader is the dashboard's greeting banner: "PHILIPS" over the
+// "hue" wordmark (echoing the real brand's company-over-product
+// layout), centered, full width, swept across the color spectrum since
+// that's the whole point of the product. Built directly rather than
+// through frame() -- frame()'s own "● huetui" line would be redundant
+// sitting right above a logo that already says "hue".
+func (d *dashboard) renderHeader() string {
+	style := appBorderStyle.Align(lipgloss.Center)
+	if inner := d.width - 6; inner > 20 {
+		style = style.Width(d.width - 2)
+	}
+	content := lipgloss.JoinVertical(lipgloss.Center, subtitleStyle.Render(hueLogoPhilips), renderSpectrumArt(hueLogoArt))
+	return style.Render(content)
+}
+
+// padToRows pads content with trailing blank lines so it's exactly
+// rows tall (or truncates if, unexpectedly, it's taller) -- the same
+// technique logPane.View uses, deliberately avoiding lipgloss's
+// Height() on a bordered+padded style, which doesn't just add blank
+// rows the way Width() doesn't just add columns (see frame()'s own
+// comment) -- forcing the box to a size by padding its content first
+// is the one way this project has found to reliably control a
+// bordered box's rendered dimensions.
+func padToRows(content string, rows int) string {
+	lines := strings.Split(content, "\n")
+	for len(lines) < rows {
+		lines = append(lines, "")
+	}
+	if len(lines) > rows {
+		lines = lines[:rows]
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (d *dashboard) mainContent() string {
+	top := d.stack[len(d.stack)-1]
+	if len(d.stack) == 1 && d.sidebar.Selected() == sidebarBridge {
+		return d.bridgeOverview()
+	}
+	title := top.Title()
+	if title == "" {
+		return top.View()
+	}
+	return titleStyle.Render(title) + "\n\n" + top.View()
+}
+
+// bridgeOverview is what the main pane shows while the Bridge row is
+// selected: a general summary of every other category (not just raw
+// counts, but how many of each are actually on/active right now), since
+// the bridge's own hardware/firmware detail lives one level down, behind
+// "i" (see openBridgeInfo).
+func (d *dashboard) bridgeOverview() string {
+	lightsOn := 0
+	for _, l := range d.snap.lights {
+		if l.On.On {
+			lightsOn++
+		}
+	}
+	roomsOn := groupsOnCount(d.snap.rooms, func(r huesdk.Room) string { return r.ID }, d.snap.groupedLights)
+	zonesOn := groupsOnCount(d.snap.zones, func(z huesdk.Zone) string { return z.ID }, d.snap.groupedLights)
+	scenesActive := 0
+	for _, s := range d.snap.scenes {
+		if s.Status != nil && s.Status.Active != "" && s.Status.Active != "inactive" {
+			scenesActive++
+		}
+	}
+
+	row := func(label string, total, active int, activeLabel string) string {
+		return fmt.Sprintf("%-10s%-6d(%d %s)", label, total, active, activeLabel)
+	}
+
+	return fmt.Sprintf(
+		"%s\n\n%s\n%s\n%s\n%s\n\n%s",
+		titleStyle.Render("Bridge"),
+		row("Rooms", len(d.snap.rooms), roomsOn, "on"),
+		row("Zones", len(d.snap.zones), zonesOn, "on"),
+		row("Lights", len(d.snap.lights), lightsOn, "on"),
+		row("Scenes", len(d.snap.scenes), scenesActive, "active"),
+		helpStyle.Render("i  bridge info"),
+	)
+}
+
+// groupsOnCount counts how many of items have a grouped_light reporting
+// On -- shared by rooms and zones, which are distinct huesdk types but
+// both get their aggregate on/off state via a grouped_light keyed by id.
+func groupsOnCount[T any](items []T, id func(T) string, groupedLights []huesdk.GroupedLight) int {
+	n := 0
+	for _, it := range items {
+		if gl, found := groupedLightFor(groupedLights, id(it)); found && gl.On != nil && gl.On.On {
+			n++
+		}
+	}
+	return n
+}

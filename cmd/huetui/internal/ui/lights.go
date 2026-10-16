@@ -143,7 +143,7 @@ func (t *lightsTable) SetLights(lights []huesdk.Light, roomNames []string, toggl
 	cursor := t.Cursor()
 	rows := make([]table.Row, len(lights))
 	for i, light := range lights {
-		row := table.Row{light.Metadata.Name}
+		row := table.Row{lightIcon(light.Metadata.Archetype) + " " + light.Metadata.Name}
 		if t.showRoom {
 			name := "—"
 			if i < len(roomNames) && roomNames[i] != "" {
