@@ -5,24 +5,9 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/karoloslykos/huesdk"
 )
-
-// pollInterval is how often the dashboard re-fetches the snapshot in the
-// background to detect changes made outside huetui (e.g. the Hue phone
-// app). This is Phase A's stand-in for real push sync -- Phase B swaps
-// this polling loop for a CLIP v2 eventstream feed, which is why
-// diffLights below is written as a pure function independent of how the
-// "old" and "new" snapshots it compares were obtained.
-const pollInterval = 5 * time.Second
-
-type pollTickMsg struct{}
-
-func scheduleNextPoll() tea.Cmd {
-	return tea.Tick(pollInterval, func(time.Time) tea.Msg { return pollTickMsg{} })
-}
 
 const logCapacity = 200
 
@@ -96,51 +81,58 @@ func (p *logPane) View(rows int) string {
 	return strings.Join(lines, "\n")
 }
 
-// diffLights compares two light snapshots and reports every observable
-// state change as an "external" log entry. Matched by light ID; a light
-// present in one slice but not the other (structural add/remove) is
-// skipped -- out of scope for Phase A, see the plan.
-func diffLights(old, new []huesdk.Light) []logEntry {
-	oldByID := make(map[string]huesdk.Light, len(old))
-	for _, l := range old {
-		oldByID[l.ID] = l
-	}
-
+// logEntriesForEvent translates one eventstream Event into "external"
+// log entries -- the push-based replacement for the old diffLights,
+// which compared two full snapshots. An Event's ResourceEvent deltas
+// already *are* the diff, so there's nothing to compare: each present
+// field on a "light" delta directly produces the same wording diffLights
+// used to produce. Any other resource type (e.g. "grouped_light") is
+// skipped -- out of scope here, matching diffLights' prior "lights only"
+// scope; grouped_light aggregates are still kept in sync in d.snap (see
+// dashboard.go's applyEvent) for other UI reads, just not logged on their
+// own.
+func logEntriesForEvent(snap snapshot, ev huesdk.Event) []logEntry {
 	now := time.Now()
 	var entries []logEntry
-	add := func(l huesdk.Light, what string) {
-		entries = append(entries, logEntry{time: now, source: "external", message: fmt.Sprintf("%s %s externally", l.Metadata.Name, what)})
+	add := func(name, what string) {
+		entries = append(entries, logEntry{time: now, source: "external", message: fmt.Sprintf("%s %s externally", name, what)})
 	}
 
-	for _, n := range new {
-		o, ok := oldByID[n.ID]
-		if !ok {
+	for _, res := range ev.Data {
+		if res.RType != "light" {
+			continue
+		}
+		var delta huesdk.LightEvent
+		if err := res.Decode(&delta); err != nil {
 			continue
 		}
 
-		if o.On.On != n.On.On {
-			add(n, "turned "+onOff(n.On.On))
+		name := lightNameInSnapshot(snap, res.ID)
+		if delta.On != nil {
+			add(name, "turned "+onOff(delta.On.On))
 		}
-		if o.Dimming != nil && n.Dimming != nil && o.Dimming.Brightness != n.Dimming.Brightness {
-			add(n, fmt.Sprintf("brightness changed to %.0f%%", n.Dimming.Brightness))
+		if delta.Dimming != nil {
+			add(name, fmt.Sprintf("brightness changed to %.0f%%", delta.Dimming.Brightness))
 		}
-		if (o.Color == nil) != (n.Color == nil) || (o.Color != nil && n.Color != nil && o.Color.XY != n.Color.XY) {
-			add(n, "color changed")
+		if delta.Color != nil {
+			add(name, "color changed")
 		}
-		if mirekOf(o) != mirekOf(n) {
-			add(n, "color temperature changed")
+		if delta.ColorTemperature != nil {
+			add(name, "color temperature changed")
 		}
 	}
 	return entries
 }
 
-// mirekOf reads a light's current mirek value, or 0 if it doesn't
-// support color temperature or hasn't reported one yet.
-func mirekOf(l huesdk.Light) int {
-	if l.ColorTemperature == nil || l.ColorTemperature.Mirek == nil {
-		return 0
+// lightNameInSnapshot resolves a light ID to its name, or the ID itself
+// if it's not (or no longer) in snap.
+func lightNameInSnapshot(snap snapshot, id string) string {
+	for _, l := range snap.lights {
+		if l.ID == id {
+			return l.Metadata.Name
+		}
 	}
-	return *l.ColorTemperature.Mirek
+	return id
 }
 
 func onOff(on bool) string {

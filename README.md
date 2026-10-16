@@ -18,8 +18,11 @@ network/device diagnostics and configuration (Zigbee/Wi-Fi connectivity,
 battery status, firmware update state, bridge geolocation, switch and
 power-output modes), Hue Secure motion-area configuration, automations
 (behavior scripts and instances), smart-home bridging status (HomeKit,
-Matter), and real-time Entertainment streaming (DTLS/UDP, for effects
-synced to a screen, game, or music). All 45 CLIP v2 resource types have
+Matter), real-time Entertainment streaming (DTLS/UDP, for effects
+synced to a screen, game, or music), and the CLIP v2 eventstream (a
+live feed of resource changes via server-sent events, for detecting
+changes made outside your application without polling). All 45 CLIP v2
+resource types have
 at least List/Get. See [Roadmap](#roadmap--non-goals) and
 [API_STATUS.md](API_STATUS.md) for a full breakdown of what's implemented
 and tested.
@@ -485,6 +488,49 @@ entertainment_configuration it created. A hard kill (SIGKILL, or many
 debuggers' "stop" button) can't be caught by any Go program and skips
 that cleanup — recover with
 `go run ./examples/library/entertainment-streaming -cleanup [bridge-ip]`.
+
+## Eventstream (Push Updates)
+
+`Client.Events` subscribes to the bridge's live feed of resource changes
+(CLIP v2's `/eventstream/clip/v2`, server-sent events) instead of polling
+`GetLights` etc. on a timer. It reconnects automatically on disconnect:
+
+```go
+ctx, cancel := context.WithCancel(context.Background())
+defer cancel()
+
+events, errs := client.Events(ctx)
+for {
+	select {
+	case ev := <-events:
+		for _, res := range ev.Data {
+			if res.RType != "light" {
+				continue
+			}
+			var delta huesdk.LightEvent
+			if err := res.Decode(&delta); err != nil {
+				continue
+			}
+			if delta.On != nil {
+				fmt.Printf("light %s turned %v\n", res.ID, delta.On.On)
+			}
+		}
+	case err := <-errs:
+		fmt.Println("eventstream disconnected, reconnecting:", err)
+	case <-ctx.Done():
+		return
+	}
+}
+```
+
+Each resource delta (`ResourceEvent`) is sparse — it only carries the
+fields that actually changed, which is why `LightEvent`/`GroupedLightEvent`
+(the two typed decode targets provided so far) use pointer fields
+throughout, mirroring `LightUpdate`'s own "nil = not present" convention.
+Any other resource type's delta is still reachable via `ResourceEvent.Raw`.
+See [API_STATUS.md](API_STATUS.md#eventstream-push-updates) for what's
+been verified live against a real bridge versus not yet exercised (event
+replay after a disconnect, and `add`/`delete`/`error` event types).
 
 ## Hue Secure Motion Areas
 

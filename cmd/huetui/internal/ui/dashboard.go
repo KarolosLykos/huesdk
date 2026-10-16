@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -38,9 +39,10 @@ const (
 // dashboard is huetui's main screen: a sidebar (Bridge/Rooms/Zones/
 // Lights/Scenes), a main content pane driven by the navigation stack
 // from last session (stack[0] is always *categoryPage; anything pushed
-// on top renders inside this same pane, not full-screen), and a log
-// pane fed by both local actions and a background polling loop that
-// stands in for real push sync until Phase B adds it.
+// on top renders inside this same pane, not full-screen), and a log pane
+// fed by both local actions and the bridge's own live eventstream (see
+// huesdk.Client.Events) -- Phase A's 5-second polling loop stood in for
+// this until Phase B wired up the real thing.
 type dashboard struct {
 	client *huesdk.Client
 	addr   string
@@ -50,6 +52,14 @@ type dashboard struct {
 	stack   []page
 	log     logPane
 	focus   focusTarget
+
+	// ctx/cancel bound the eventstream subscription's lifetime, canceled
+	// on quit; events/errs are the channels huesdk.Client.Events returns,
+	// read one at a time by waitForBridgeEvent (see Init).
+	ctx    context.Context
+	cancel context.CancelFunc
+	events <-chan huesdk.Event
+	errs   <-chan error
 
 	width, height      int
 	mainContentRows    int // see padToRows and the mainBox comment in View
@@ -61,6 +71,7 @@ type dashboard struct {
 }
 
 func newDashboard(client *huesdk.Client, addr string, snap snapshot, width, height int) *dashboard {
+	ctx, cancel := context.WithCancel(context.Background())
 	d := &dashboard{
 		client:  client,
 		addr:    addr,
@@ -68,14 +79,19 @@ func newDashboard(client *huesdk.Client, addr string, snap snapshot, width, heig
 		sidebar: newSidebar(),
 		stack:   []page{newCategoryPage(client, snap, width, height)},
 		log:     newLogPane(),
+		ctx:     ctx,
+		cancel:  cancel,
 	}
 	d.Resize(width, height)
 	return d
 }
 
-// Init starts the background polling loop. Called once, when Model
-// first creates the dashboard.
-func (d *dashboard) Init() tea.Cmd { return scheduleNextPoll() }
+// Init subscribes to the bridge's live eventstream. Called once, when
+// Model first creates the dashboard.
+func (d *dashboard) Init() tea.Cmd {
+	d.events, d.errs = d.client.Events(d.ctx)
+	return waitForBridgeEvent(d.events, d.errs)
+}
 
 func (d *dashboard) Resize(width, height int) {
 	d.width, d.height = width, height
@@ -117,11 +133,23 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 		d.Resize(msg.Width, msg.Height)
 		return nil
 
-	case pollTickMsg:
-		return tea.Batch(fetchSnapshotCmd(d.client), scheduleNextPoll())
+	case eventMsg:
+		d.log.appendAll(logEntriesForEvent(d.snap, msg.event))
+		d.applyEvent(msg.event)
+		for _, p := range d.stack {
+			_, _ = p.Update(snapshotLoadedMsg{snap: d.snap})
+		}
+		return waitForBridgeEvent(d.events, d.errs)
+
+	case eventStreamErrMsg:
+		d.log.appendf("external", "lost connection to bridge, reconnecting: %s", msg.err)
+		return waitForBridgeEvent(d.events, d.errs)
 
 	case snapshotLoadedMsg:
-		d.log.appendAll(diffLights(d.snap.lights, msg.snap.lights))
+		// A manual "r" refresh -- see handleKey. The live eventstream
+		// (eventMsg above) is the normal source of external-change log
+		// entries now, so a full resync doesn't try to diff and re-log
+		// anything; it just resyncs d.snap and every page's own view of it.
 		d.snap = msg.snap
 		for _, p := range d.stack {
 			_, _ = p.Update(msg)
@@ -187,6 +215,7 @@ func (d *dashboard) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return fetchSnapshotCmd(d.client)
 	case "q":
 		if len(d.stack) == 1 {
+			d.cancel()
 			return tea.Quit
 		}
 		return nil
@@ -303,12 +332,7 @@ func (d *dashboard) logRoomCreated(msg roomCreatedMsg) {
 }
 
 func (d *dashboard) lightName(id string) string {
-	for _, l := range d.snap.lights {
-		if l.ID == id {
-			return l.Metadata.Name
-		}
-	}
-	return id
+	return lightNameInSnapshot(d.snap, id)
 }
 
 // groupName resolves a grouped_light's own ID (not the room/zone ID) to
@@ -464,4 +488,98 @@ func groupsOnCount[T any](items []T, id func(T) string, groupedLights []huesdk.G
 		}
 	}
 	return n
+}
+
+// -- live eventstream --
+
+// eventMsg/eventStreamErrMsg carry one message at a time off the
+// channels huesdk.Client.Events returns; waitForBridgeEvent re-issues
+// itself from both message handlers in Update, the same
+// self-rescheduling tea.Cmd idiom Phase A's scheduleNextPoll used for its
+// timer, just reading a channel instead of sleeping.
+type eventMsg struct{ event huesdk.Event }
+
+type eventStreamErrMsg struct{ err error }
+
+func waitForBridgeEvent(events <-chan huesdk.Event, errs <-chan error) tea.Cmd {
+	return func() tea.Msg {
+		select {
+		case ev, ok := <-events:
+			if !ok {
+				return nil
+			}
+			return eventMsg{event: ev}
+		case err, ok := <-errs:
+			if !ok {
+				return nil
+			}
+			return eventStreamErrMsg{err: err}
+		}
+	}
+}
+
+// applyEvent merges one eventstream Event's resource deltas into d.snap
+// in place. Each merge gives the changed field(s) a fresh pointer rather
+// than mutating the existing pointee (see mergeLightEvent/
+// mergeGroupedLightEvent) so a Light/GroupedLight value copied elsewhere
+// before this event arrived (e.g. a pushed lightDetailPage's own light
+// field) is never silently changed out from under it through a shared
+// pointer -- only snapshotLoadedMsg forwarding, which every page already
+// handles explicitly, is how a change actually propagates.
+func (d *dashboard) applyEvent(ev huesdk.Event) {
+	for _, res := range ev.Data {
+		switch res.RType {
+		case "light":
+			var delta huesdk.LightEvent
+			if err := res.Decode(&delta); err != nil {
+				continue
+			}
+			for i := range d.snap.lights {
+				if d.snap.lights[i].ID == res.ID {
+					mergeLightEvent(&d.snap.lights[i], delta)
+					break
+				}
+			}
+		case "grouped_light":
+			var delta huesdk.GroupedLightEvent
+			if err := res.Decode(&delta); err != nil {
+				continue
+			}
+			for i := range d.snap.groupedLights {
+				if d.snap.groupedLights[i].ID == res.ID {
+					mergeGroupedLightEvent(&d.snap.groupedLights[i], delta)
+					break
+				}
+			}
+		}
+	}
+}
+
+func mergeLightEvent(l *huesdk.Light, delta huesdk.LightEvent) {
+	if delta.On != nil {
+		l.On = *delta.On
+	}
+	if delta.Dimming != nil && l.Dimming != nil {
+		l.Dimming = &huesdk.Dimming{Brightness: delta.Dimming.Brightness}
+	}
+	if delta.Color != nil && l.Color != nil {
+		c := *l.Color
+		c.XY = delta.Color.XY
+		l.Color = &c
+	}
+	if delta.ColorTemperature != nil && l.ColorTemperature != nil {
+		ct := *l.ColorTemperature
+		ct.Mirek = delta.ColorTemperature.Mirek
+		ct.MirekValid = delta.ColorTemperature.MirekValid
+		l.ColorTemperature = &ct
+	}
+}
+
+func mergeGroupedLightEvent(gl *huesdk.GroupedLight, delta huesdk.GroupedLightEvent) {
+	if delta.On != nil {
+		gl.On = &huesdk.OnState{On: delta.On.On}
+	}
+	if delta.Dimming != nil {
+		gl.Dimming = &huesdk.Dimming{Brightness: delta.Dimming.Brightness}
+	}
 }

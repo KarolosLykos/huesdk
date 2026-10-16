@@ -20,8 +20,8 @@ to build this doc; see [Sourcing](#sourcing) below for what changed._
 | Bridge discovery methods | 3 / 3 (100%) — mDNS, cloud, manual IP |
 | Authentication | Link-button flow implemented (100%) |
 | CLIP v2 resource types with any support | 45 / 45 (100%) — every CLIP v2 resource type has at least List/Get; see [Implemented](#implemented) |
-| Unit test coverage (core package, `go test -cover`) | 85.0% of statements |
-| Unit tests | 279 |
+| Unit test coverage (core package, `go test -cover`) | 84.5% of statements |
+| Unit tests | 287 |
 | Integration tests (require a real bridge, `-tags=integration`) | 6 top-level, plus 41 read-only per-resource subtests under `TestIntegration_AllResources` (see [Resources](#implemented)) |
 
 ### Operation coverage (List / Get / Create / Update / Delete)
@@ -278,6 +278,87 @@ find each light's entertainment resource.
   `DialWithOptions` (the function `DialEntertainmentStream` calls) has no
   context-aware variant as of `v3.1.9`. `ctx` only bounds the
   `ApplicationID` REST call that precedes the DTLS dial.
+
+## Eventstream (Push Updates)
+
+Beyond the request/response REST resources in the table above, huesdk
+implements the CLIP v2 eventstream — the bridge's server-sent-events feed
+of real-time resource changes, used to detect changes made outside the
+calling application (e.g. the Hue app, another bridge client) without
+polling:
+
+- **`Client.Events`** (`eventstream.go`) — opens `GET
+  /eventstream/clip/v2` with `Accept: text/event-stream`, parses the
+  `data:` lines (each a JSON array of `Event`, each `Event` carrying a
+  `Data []ResourceEvent` of the resources that changed) and delivers them
+  on a channel, reconnecting automatically with capped exponential
+  backoff whenever the connection fails or is closed by the bridge.
+- **`ResourceEvent.Decode`** — unmarshals one resource's sparse delta
+  into a typed destination. `LightEvent` and `GroupedLightEvent` are
+  provided (every field a pointer, mirroring `LightUpdate`/
+  `GroupedLightUpdate`'s own "nil = not present" convention) for the two
+  resource types that need one so far; any other resource type's delta
+  remains reachable via `ResourceEvent.Raw`.
+
+### What's verified live
+
+Captured against a real bridge on 2026-10-16 (address and application key
+redacted), by opening the stream with `curl` and separately with
+`Client.Events` while toggling/dimming a light via `huectl`:
+
+- On connect, the bridge sends exactly one SSE comment line (`: hi`) and
+  then nothing further until a real change happens — **there is no
+  periodic keep-alive ping**. `Client.Events` does not implement an idle
+  timeout for this reason; only an actual read failure/EOF triggers a
+  reconnect.
+- A single bridge-side change can be delivered as one SSE message
+  containing multiple `Event`s (e.g. toggling a light produced one
+  message with the light's own update and its room/zone/`bridge_home`
+  `grouped_light` cascades together), or as separate messages a moment
+  apart — both shapes are handled, confirmed via a real captured example
+  of each:
+  ```
+  data: [{"creationtime":"2026-10-16T17:59:15Z","data":[{"id":"...","on":{"on":false},"owner":{"rid":"...","rtype":"device"},"type":"light"}],"id":"...","type":"update"}]
+  ```
+- Each resource delta is genuinely sparse — a brightness-only change's
+  `data` carries only `{"dimming":{...}}`, no `on`/`color`/etc. —
+  confirmed by observing a dimming-only change decode into a
+  `LightEvent` with every other field nil.
+- No `event:` field is ever sent (SSE's implicit default "message"
+  event). The `id:` SSE field (`<unix-seconds>:<sequence>`) is distinct
+  from each `Event`'s own `id` (a UUID).
+
+### Explicitly not verified / out of scope
+
+- **`Last-Event-ID` resumption** — whether the bridge replays events
+  missed while disconnected, if the standard SSE `Last-Event-ID` reconnect
+  header is sent, has not been attempted. `Client.Events` always
+  resubscribes live on reconnect; a gap in coverage while disconnected is
+  possible and not backfilled.
+- **`add`/`delete`/`error` event types** — never observed (no resource
+  was created or deleted during capture). `Event.Type` passes through
+  whatever the bridge sends either way, so these can't crash the parser,
+  but no bridge-side behavior around them (e.g. what `data` looks like
+  for a deletion) is confirmed.
+- **Resource types beyond `light`/`grouped_light`** — every other
+  resource's delta is still parsed into the generic `ResourceEvent`
+  envelope (`ID`/`IDV1`/`RType`/`Owner`/`Raw`), just without a typed
+  `Decode` destination yet.
+
+### How it's tested
+
+- `eventstream_test.go` parses the real captured payloads above directly
+  (`TestParseEventBatch_SingleResource`,
+  `TestParseEventBatch_MultipleEventsAndResourcesInOneMessage`), confirms
+  sparse decode leaves absent fields nil
+  (`TestResourceEvent_DecodeSparseFieldsLeaveOthersNil`), and exercises
+  `Client.Events` end-to-end (connect, reconnect-after-close-with-an-
+  error-reported-first, and clean shutdown on context cancellation)
+  against a fake `httptest` SSE server.
+- Not covered by `integration_test.go`: doing so would mean either mutating
+  a real bridge's state during CI-less manual runs or waiting arbitrarily
+  long for an externally-sourced change, neither of which fits that file's
+  existing read-only integration tests.
 
 ## Sourcing
 

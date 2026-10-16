@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -40,5 +41,73 @@ func TestDashboardSidebarReachesLog(t *testing.T) {
 		if !found {
 			t.Errorf("[%s] sidebar and main bottom borders don't close on the same line:\n%s", item.label(), out)
 		}
+	}
+}
+
+// TestDashboard_EventMsgUpdatesSnapshotLogsAndRedrawsStack guards the
+// Phase B eventstream wiring end to end: an incoming eventMsg must merge
+// into d.snap, produce a log entry, and reach stack[0] (categoryPage) so
+// its own table redraws -- not just update data nothing re-renders.
+func TestDashboard_EventMsgUpdatesSnapshotLogsAndRedrawsStack(t *testing.T) {
+	snap := snapshot{lights: []huesdk.Light{{ID: "l1", Metadata: lightMeta("Lamp"), On: huesdk.OnState{On: false}}}}
+	d := newDashboard(nil, "192.168.1.23", snap, 110, 38)
+	d.sidebar.cursor = int(sidebarLights)
+	d.syncCategoryFromSidebar()
+
+	ev := huesdk.Event{Data: []huesdk.ResourceEvent{
+		{ID: "l1", RType: "light", Raw: []byte(`{"on":{"on":true}}`)},
+	}}
+	d.Update(eventMsg{event: ev})
+
+	if !d.snap.lights[0].On.On {
+		t.Error("d.snap.lights[0].On.On = false, want true after the event merged in")
+	}
+
+	found := false
+	for _, e := range d.log.entries {
+		if e.source == "external" && e.message == "Lamp turned on externally" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("d.log.entries = %+v, want a \"Lamp turned on externally\" entry", d.log.entries)
+	}
+
+	if !strings.Contains(d.View(), "● on") {
+		t.Error("expected the Lights table to show Lamp as on after the event, but it didn't redraw")
+	}
+}
+
+// TestDashboard_EventStreamErrMsgLogsReconnect guards the "no silent
+// failure" requirement for a dropped eventstream connection: it must
+// show up in the activity log, not just retry quietly.
+func TestDashboard_EventStreamErrMsgLogsReconnect(t *testing.T) {
+	d := newDashboard(nil, "192.168.1.23", snapshot{}, 110, 38)
+	d.Update(eventStreamErrMsg{err: errors.New("eventstream closed by bridge")})
+
+	if len(d.log.entries) != 1 || d.log.entries[0].source != "external" {
+		t.Errorf("d.log.entries = %+v, want one external entry", d.log.entries)
+	}
+}
+
+// TestMergeLightEvent_GivesChangedFieldsFreshPointers guards against a
+// subtle aliasing bug: merging must never mutate an existing Dimming/
+// Color/ColorTemperature pointee in place, since some other copy of the
+// same Light (e.g. a pushed lightDetailPage's own field) could share that
+// pointer and would otherwise change out from under it unexpectedly.
+func TestMergeLightEvent_GivesChangedFieldsFreshPointers(t *testing.T) {
+	originalDimming := &huesdk.Dimming{Brightness: 10}
+	l := huesdk.Light{ID: "l1", Dimming: originalDimming}
+
+	mergeLightEvent(&l, huesdk.LightEvent{Dimming: &huesdk.Dimming{Brightness: 90}})
+
+	if l.Dimming == originalDimming {
+		t.Error("mergeLightEvent reused the existing *Dimming pointer instead of replacing it")
+	}
+	if originalDimming.Brightness != 10 {
+		t.Errorf("originalDimming.Brightness = %v, want unchanged at 10 (a shared copy got mutated)", originalDimming.Brightness)
+	}
+	if l.Dimming.Brightness != 90 {
+		t.Errorf("l.Dimming.Brightness = %v, want 90", l.Dimming.Brightness)
 	}
 }

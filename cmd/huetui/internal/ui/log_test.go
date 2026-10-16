@@ -6,47 +6,30 @@ import (
 	"github.com/karoloslykos/huesdk"
 )
 
-func mirekPtr(v int) *int { return &v }
-
-func TestDiffLights(t *testing.T) {
-	base := huesdk.Light{
-		ID:       "l1",
-		Metadata: lightMeta("Living Room Lamp"),
-		On:       huesdk.OnState{On: false},
-		Dimming:  &huesdk.Dimming{Brightness: 50},
-	}
+func TestLogEntriesForEvent(t *testing.T) {
+	snap := snapshot{lights: []huesdk.Light{{ID: "l1", Metadata: lightMeta("Living Room Lamp")}}}
 
 	cases := []struct {
 		name    string
-		mutate  func(l huesdk.Light) huesdk.Light
+		delta   string // JSON for the light's ResourceEvent.Raw
 		wantLen int
 	}{
-		{"no change", func(l huesdk.Light) huesdk.Light { return l }, 0},
-		{"on/off", func(l huesdk.Light) huesdk.Light { l.On.On = true; return l }, 1},
-		{"brightness", func(l huesdk.Light) huesdk.Light { l.Dimming = &huesdk.Dimming{Brightness: 80}; return l }, 1},
-		{"color appears", func(l huesdk.Light) huesdk.Light {
-			l.Color = &struct {
-				XY        huesdk.XY `json:"xy"`
-				GamutType string    `json:"gamut_type,omitempty"`
-			}{XY: huesdk.XY{X: 0.3, Y: 0.3}}
-			return l
-		}, 1},
-		{"temperature changes", func(l huesdk.Light) huesdk.Light {
-			l.ColorTemperature = &struct {
-				Mirek      *int `json:"mirek"`
-				MirekValid bool `json:"mirek_valid,omitempty"`
-			}{Mirek: mirekPtr(300)}
-			return l
-		}, 1},
+		{"on/off", `{"on":{"on":true}}`, 1},
+		{"brightness", `{"dimming":{"brightness":80}}`, 1},
+		{"color", `{"color":{"xy":{"x":0.3,"y":0.3}}}`, 1},
+		{"temperature", `{"color_temperature":{"mirek":300,"mirek_valid":true}}`, 1},
+		{"multiple fields in one delta", `{"on":{"on":true},"dimming":{"brightness":50}}`, 2},
+		{"empty delta", `{}`, 0},
 	}
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			old := []huesdk.Light{base}
-			new := []huesdk.Light{c.mutate(base)}
-			entries := diffLights(old, new)
+			ev := huesdk.Event{Data: []huesdk.ResourceEvent{
+				{ID: "l1", RType: "light", Raw: []byte(c.delta)},
+			}}
+			entries := logEntriesForEvent(snap, ev)
 			if len(entries) != c.wantLen {
-				t.Errorf("diffLights() = %d entries, want %d (%+v)", len(entries), c.wantLen, entries)
+				t.Errorf("logEntriesForEvent() = %d entries, want %d (%+v)", len(entries), c.wantLen, entries)
 			}
 			for _, e := range entries {
 				if e.source != "external" {
@@ -57,13 +40,37 @@ func TestDiffLights(t *testing.T) {
 	}
 }
 
-func TestDiffLights_StructuralChangesSkipped(t *testing.T) {
-	old := []huesdk.Light{{ID: "l1", Metadata: lightMeta("A"), On: huesdk.OnState{On: false}}}
-	new := []huesdk.Light{{ID: "l2", Metadata: lightMeta("B"), On: huesdk.OnState{On: true}}}
+func TestLogEntriesForEvent_UsesLightNameFromSnapshot(t *testing.T) {
+	snap := snapshot{lights: []huesdk.Light{{ID: "l1", Metadata: lightMeta("Kitchen")}}}
+	ev := huesdk.Event{Data: []huesdk.ResourceEvent{
+		{ID: "l1", RType: "light", Raw: []byte(`{"on":{"on":true}}`)},
+	}}
 
-	entries := diffLights(old, new)
+	entries := logEntriesForEvent(snap, ev)
+	if len(entries) != 1 || entries[0].message != "Kitchen turned on externally" {
+		t.Errorf("entries = %+v, want a single \"Kitchen turned on externally\" entry", entries)
+	}
+}
+
+func TestLogEntriesForEvent_UnknownLightFallsBackToID(t *testing.T) {
+	ev := huesdk.Event{Data: []huesdk.ResourceEvent{
+		{ID: "l-missing", RType: "light", Raw: []byte(`{"on":{"on":false}}`)},
+	}}
+
+	entries := logEntriesForEvent(snapshot{}, ev)
+	if len(entries) != 1 || entries[0].message != "l-missing turned off externally" {
+		t.Errorf("entries = %+v, want the raw ID used as the name (not a panic)", entries)
+	}
+}
+
+func TestLogEntriesForEvent_NonLightResourcesSkipped(t *testing.T) {
+	ev := huesdk.Event{Data: []huesdk.ResourceEvent{
+		{ID: "gl1", RType: "grouped_light", Raw: []byte(`{"on":{"on":true}}`)},
+	}}
+
+	entries := logEntriesForEvent(snapshot{}, ev)
 	if len(entries) != 0 {
-		t.Errorf("diffLights() with no matching IDs = %+v, want no entries (not a panic)", entries)
+		t.Errorf("entries = %+v, want none for a non-light resource", entries)
 	}
 }
 
