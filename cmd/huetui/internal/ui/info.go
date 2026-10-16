@@ -177,8 +177,9 @@ func fetchBridgeDeviceInfoCmd(client *huesdk.Client) tea.Cmd {
 
 // bridgeDevice finds, among every device on the bridge, the one
 // representing the bridge itself -- identified by exposing a "bridge"
-// service. Best-effort: not yet verified against a real bridge's actual
-// response shape (see the huetui Phase A plan's verification step).
+// service. Verified live against a real bridge: its device is named
+// "Hue Bridge", model "BSB002", with ProductData.Manufacturer/Software
+// both populated as expected.
 func bridgeDevice(devices []huesdk.Device) (huesdk.Device, bool) {
 	for _, d := range devices {
 		for _, svc := range d.Services {
