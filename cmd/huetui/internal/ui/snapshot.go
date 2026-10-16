@@ -1,0 +1,146 @@
+package ui
+
+import (
+	"context"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/karoloslykos/huesdk"
+)
+
+// snapshot is everything the dashboard needs about the bridge's current
+// state, fetched together right after login (and on refresh) so every
+// tab and detail view works from one consistent view of the world.
+type snapshot struct {
+	lights        []huesdk.Light
+	rooms         []huesdk.Room
+	zones         []huesdk.Zone
+	scenes        []huesdk.Scene
+	groupedLights []huesdk.GroupedLight
+}
+
+type snapshotLoadedMsg struct{ snap snapshot }
+
+type snapshotErrMsg struct{ err error }
+
+// fetchSnapshotCmd fetches every resource type the dashboard covers. The
+// five calls are small and the bridge is on the local network, so they're
+// made one after another in a single command rather than orchestrated as
+// five parallel tea.Cmds -- simpler, and fast enough in practice.
+func fetchSnapshotCmd(client *huesdk.Client) tea.Cmd {
+	return func() tea.Msg {
+		ctx := context.Background()
+
+		lights, err := client.GetLights(ctx)
+		if err != nil {
+			return snapshotErrMsg{err: err}
+		}
+		rooms, err := client.GetRooms(ctx)
+		if err != nil {
+			return snapshotErrMsg{err: err}
+		}
+		zones, err := client.GetZones(ctx)
+		if err != nil {
+			return snapshotErrMsg{err: err}
+		}
+		scenes, err := client.GetScenes(ctx)
+		if err != nil {
+			return snapshotErrMsg{err: err}
+		}
+		groupedLights, err := client.GetGroupedLights(ctx)
+		if err != nil {
+			return snapshotErrMsg{err: err}
+		}
+
+		return snapshotLoadedMsg{snap: snapshot{
+			lights:        lights,
+			rooms:         rooms,
+			zones:         zones,
+			scenes:        scenes,
+			groupedLights: groupedLights,
+		}}
+	}
+}
+
+// -- membership: joining lights to the rooms/zones they belong to --
+//
+// A Light's Owner is the ResourceRef of the device it belongs to, which
+// is also what Room/Zone.Children lists (as RType "device") -- so a
+// light's room/zone membership is found via its owning device ID, with
+// no separate GetDevices call needed.
+
+// deviceRoom maps a device ID to the room it belongs to (at most one,
+// per the CLIP v2 API itself -- see Room's doc comment).
+func deviceRoom(rooms []huesdk.Room) map[string]string {
+	m := make(map[string]string)
+	for _, r := range rooms {
+		for _, child := range r.Children {
+			if child.RType == "device" {
+				m[child.RID] = r.ID
+			}
+		}
+	}
+	return m
+}
+
+// deviceZones maps a device ID to every zone it belongs to (zero or
+// more -- unlike rooms, zone membership is many-to-many).
+func deviceZones(zones []huesdk.Zone) map[string][]string {
+	m := make(map[string][]string)
+	for _, z := range zones {
+		for _, child := range z.Children {
+			if child.RType == "device" {
+				m[child.RID] = append(m[child.RID], z.ID)
+			}
+		}
+	}
+	return m
+}
+
+// roomLights groups lights by the room they belong to, keyed by room ID.
+// Lights whose device isn't in any room are omitted; see unassignedLights.
+func roomLights(lights []huesdk.Light, byDevice map[string]string) map[string][]huesdk.Light {
+	out := make(map[string][]huesdk.Light)
+	for _, l := range lights {
+		if roomID, ok := byDevice[l.Owner.RID]; ok {
+			out[roomID] = append(out[roomID], l)
+		}
+	}
+	return out
+}
+
+// zoneLights groups lights by every zone they belong to, keyed by zone ID.
+func zoneLights(lights []huesdk.Light, byDevice map[string][]string) map[string][]huesdk.Light {
+	out := make(map[string][]huesdk.Light)
+	for _, l := range lights {
+		for _, zoneID := range byDevice[l.Owner.RID] {
+			out[zoneID] = append(out[zoneID], l)
+		}
+	}
+	return out
+}
+
+// unassignedLights returns the lights whose device isn't a member of any
+// room -- candidates for the room-create flow, and shown with no room
+// name in the Lights tab.
+func unassignedLights(lights []huesdk.Light, byDevice map[string]string) []huesdk.Light {
+	var out []huesdk.Light
+	for _, l := range lights {
+		if _, ok := byDevice[l.Owner.RID]; !ok {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// groupedLightFor returns the grouped_light reporting aggregate state for
+// the room/zone with the given ID (matched via GroupedLight.Owner, which
+// points back at the room/zone/bridge_home that exposes it), and whether
+// one was found.
+func groupedLightFor(groupedLights []huesdk.GroupedLight, ownerID string) (huesdk.GroupedLight, bool) {
+	for _, gl := range groupedLights {
+		if gl.Owner.RID == ownerID {
+			return gl, true
+		}
+	}
+	return huesdk.GroupedLight{}, false
+}

@@ -11,28 +11,12 @@ import (
 	"github.com/karoloslykos/huesdk"
 )
 
-// -- messages --
-
-type lightsLoadedMsg struct{ lights []huesdk.Light }
-
-type lightsErrMsg struct{ err error }
+// -- messages & commands --
 
 type lightToggledMsg struct {
 	id  string
 	on  bool
 	err error
-}
-
-// -- commands --
-
-func fetchLightsCmd(client *huesdk.Client) tea.Cmd {
-	return func() tea.Msg {
-		lights, err := client.GetLights(context.Background())
-		if err != nil {
-			return lightsErrMsg{err: err}
-		}
-		return lightsLoadedMsg{lights: lights}
-	}
 }
 
 func toggleLightCmd(client *huesdk.Client, id string, on bool) tea.Cmd {
@@ -43,97 +27,132 @@ func toggleLightCmd(client *huesdk.Client, id string, on bool) tea.Cmd {
 	}
 }
 
-// -- table --
+// -- shared table styling/sizing --
 
-// Column widths for the two fixed-content columns; the Name column
-// takes whatever width is left over (see Resize).
+// Column widths shared by every table in the dashboard. The flexible
+// first column (usually "Name") takes whatever width is left over; see
+// simpleTable.Resize.
 const (
-	colStateWidth      = 10 // "○ off" / "● on" / "… toggling"
+	colRoomWidth       = 16
+	colStateWidth      = 10 // "○ off" / "● on" / "… toggling" / "—"
 	colBrightnessWidth = 18 // a 10-cell bar plus " 100%"
 	minNameWidth       = 12
 	cellPaddingPerCol  = 2 // table.Styles.Cell has Padding(0, 1)
+	frameOverhead      = 6 // frame()'s border(2) + horizontal padding(4)
+	chromeRows         = 10
 )
 
-// lightsTable wraps bubbles/table with the Hue-specific column layout,
-// styling, and light<->row mapping the dashboard needs.
-type lightsTable struct {
-	table.Model
-}
-
-func newLightsTable() lightsTable {
-	t := table.New(
-		table.WithColumns([]table.Column{
-			{Title: "Name", Width: minNameWidth},
-			{Title: "State", Width: colStateWidth},
-			{Title: "Brightness", Width: colBrightnessWidth},
-		}),
-		table.WithFocused(true),
-	)
-
-	// The default KeyMap pages down on spacebar, which collides with
-	// spacebar-to-toggle; free it up so our own binding wins.
-	km := t.KeyMap
-	km.PageDown.SetKeys("f", "pgdown")
-	t.KeyMap = km
-
-	t.SetStyles(table.Styles{
+func standardTableStyles() table.Styles {
+	return table.Styles{
 		Header: lipgloss.NewStyle().Bold(true).Foreground(hueAmber).Padding(0, 1),
 		Cell:   lipgloss.NewStyle().Padding(0, 1),
 		// No Padding here: Selected wraps a row that's already been
 		// padded cell-by-cell via Cell above, so adding it again would
 		// make the selected row wider than every other row.
 		Selected: lipgloss.NewStyle().Bold(true).Foreground(hueOnBg).Background(huePink),
-	})
+	}
+}
 
-	return lightsTable{Model: t}
+// simpleTable wraps bubbles/table with the shared Hue styling and a
+// flexible first column, reused by every list in the dashboard (Rooms,
+// Zones, Scenes, and -- via lightsTable below -- Lights).
+type simpleTable struct {
+	table.Model
+	firstTitle string
+	fixedCols  []table.Column
+}
+
+func newSimpleTable(firstColTitle string, fixedCols ...table.Column) simpleTable {
+	cols := append([]table.Column{{Title: firstColTitle, Width: minNameWidth}}, fixedCols...)
+	t := table.New(table.WithColumns(cols), table.WithFocused(true))
+
+	// The default KeyMap pages down on spacebar, which collides with
+	// spacebar-as-quick-action; free it up so our own binding wins.
+	km := t.KeyMap
+	km.PageDown.SetKeys("f", "pgdown")
+	t.KeyMap = km
+
+	t.SetStyles(standardTableStyles())
+
+	return simpleTable{Model: t, firstTitle: firstColTitle, fixedCols: fixedCols}
 }
 
 // Update wraps table.Model.Update so callers keep working with a
-// lightsTable rather than the embedded table.Model.
-func (t lightsTable) Update(msg tea.Msg) (lightsTable, tea.Cmd) {
+// simpleTable rather than the embedded table.Model.
+func (t simpleTable) Update(msg tea.Msg) (simpleTable, tea.Cmd) {
 	var cmd tea.Cmd
 	t.Model, cmd = t.Model.Update(msg)
 	return t, cmd
 }
 
-// Resize fits the table's columns and visible row count to the space
-// available inside the app frame at the given terminal size.
-func (t *lightsTable) Resize(width, height int) {
-	const frameOverhead = 6 // frame()'s border(2) + horizontal padding(4)
-	inner := width - frameOverhead
-	if inner < 30 {
-		inner = 30
-	}
+// Resize fits the table's flexible first column and visible row count to
+// the space available inside the app frame at the given terminal size.
+func (t *simpleTable) Resize(width, height int) {
+	inner := max(30, width-frameOverhead)
 
-	nameWidth := inner - colStateWidth - colBrightnessWidth - 3*cellPaddingPerCol
-	if nameWidth < minNameWidth {
-		nameWidth = minNameWidth
+	fixedWidth := 0
+	for _, c := range t.fixedCols {
+		fixedWidth += c.Width
 	}
-	t.SetColumns([]table.Column{
-		{Title: "Name", Width: nameWidth},
-		{Title: "State", Width: colStateWidth},
-		{Title: "Brightness", Width: colBrightnessWidth},
-	})
+	numCols := len(t.fixedCols) + 1
+	flexWidth := max(minNameWidth, inner-fixedWidth-numCols*cellPaddingPerCol)
+
+	cols := append([]table.Column{{Title: t.firstTitle, Width: flexWidth}}, t.fixedCols...)
+	t.SetColumns(cols)
 	// The viewport's own width defaults to 0 (no clamp) and isn't
 	// derived from the columns, so it has to be set explicitly to match
 	// them -- otherwise rows render wider than the header above them.
 	t.SetWidth(inner)
+	t.SetHeight(max(3, height-chromeRows))
+}
 
-	const chromeRows = 10 // frame header/blank/help lines + table header
-	rows := height - chromeRows
-	if rows < 3 {
-		rows = 3
+// -- lightsTable: the Lights-specific table, built on simpleTable --
+
+// lightsTable adds the light<->row mapping and optional Room column on
+// top of simpleTable. showRoom is true for the top-level Lights tab
+// (where showing "which room, if any" is the point) and false for a
+// room/zone detail's nested member list (where it would be redundant).
+type lightsTable struct {
+	simpleTable
+	showRoom bool
+}
+
+func newLightsTable(showRoom bool) lightsTable {
+	var fixed []table.Column
+	if showRoom {
+		fixed = append(fixed, table.Column{Title: "Room", Width: colRoomWidth})
 	}
-	t.SetHeight(rows)
+	fixed = append(fixed,
+		table.Column{Title: "State", Width: colStateWidth},
+		table.Column{Title: "Brightness", Width: colBrightnessWidth},
+	)
+	return lightsTable{simpleTable: newSimpleTable("Name", fixed...), showRoom: showRoom}
+}
+
+func (t lightsTable) Update(msg tea.Msg) (lightsTable, tea.Cmd) {
+	var cmd tea.Cmd
+	t.simpleTable, cmd = t.simpleTable.Update(msg)
+	return t, cmd
 }
 
 // SetLights rebuilds the table's rows from lights (in the same order),
 // preserving the cursor position where it still points at a valid row.
-func (t *lightsTable) SetLights(lights []huesdk.Light, toggling map[string]bool) {
+// roomNames, if showRoom is set, must be the same length as lights, each
+// entry being that light's room name or "" if unassigned.
+func (t *lightsTable) SetLights(lights []huesdk.Light, roomNames []string, toggling map[string]bool) {
 	cursor := t.Cursor()
 	rows := make([]table.Row, len(lights))
 	for i, light := range lights {
-		rows[i] = table.Row{light.Metadata.Name, stateCell(light, toggling), brightnessCell(light)}
+		row := table.Row{light.Metadata.Name}
+		if t.showRoom {
+			name := "—"
+			if i < len(roomNames) && roomNames[i] != "" {
+				name = roomNames[i]
+			}
+			row = append(row, name)
+		}
+		row = append(row, onStateCell(&light.On, toggling[light.ID]), dimmingBar(light.Dimming))
+		rows[i] = row
 	}
 	t.SetRows(rows)
 	if cursor < len(rows) {
@@ -150,49 +169,31 @@ func (t lightsTable) SelectedLight(lights []huesdk.Light) (huesdk.Light, bool) {
 	return lights[i], true
 }
 
-func stateCell(light huesdk.Light, toggling map[string]bool) string {
-	if toggling[light.ID] {
+// -- shared cell rendering (Light and GroupedLight both use huesdk.OnState/Dimming) --
+
+func onStateCell(on *huesdk.OnState, toggling bool) string {
+	if toggling {
 		return "… toggling"
 	}
-	if light.On.On {
+	if on == nil {
+		return "—"
+	}
+	if on.On {
 		return "● on"
 	}
 	return "○ off"
 }
 
-// brightnessCell renders a light's dimming level as a small bar in
-// plain text (no per-cell color -- see the "why plain text" note on
-// viewDashboard), or "--" for lights that don't support dimming (e.g.
-// smart plugs).
-func brightnessCell(light huesdk.Light) string {
-	if light.Dimming == nil {
+// dimmingBar renders a brightness level as a small bar in plain text (no
+// per-cell color -- ANSI codes inside a bubbles/table cell get mis-measured
+// by its width-based truncation), or "--" for lights/groups that don't
+// support dimming.
+func dimmingBar(d *huesdk.Dimming) string {
+	if d == nil {
 		return "--"
 	}
-
 	const width = 10
-	filled := int(light.Dimming.Brightness / 100 * float64(width))
-	filled = max(0, min(filled, width))
-
+	filled := max(0, min(int(d.Brightness/100*float64(width)), width))
 	bar := strings.Repeat("█", filled) + strings.Repeat("░", width-filled)
-	return fmt.Sprintf("%s %3.0f%%", bar, light.Dimming.Brightness)
-}
-
-// -- view --
-
-func (m Model) viewDashboard() string {
-	var b strings.Builder
-
-	if len(m.lights) == 0 {
-		b.WriteString("no lights found on this bridge.")
-	} else {
-		b.WriteString(m.table.View())
-	}
-
-	if m.message != "" {
-		fmt.Fprintf(&b, "\n\n%s", m.message)
-	}
-
-	b.WriteString("\n\n" + helpStyle.Render("↑/↓ select · enter/space toggle · r refresh · q quit"))
-
-	return frame(m.width, m.addr, b.String())
+	return fmt.Sprintf("%s %3.0f%%", bar, d.Brightness)
 }

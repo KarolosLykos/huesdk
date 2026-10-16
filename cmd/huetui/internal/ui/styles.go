@@ -28,6 +28,8 @@ var (
 
 	errorStyle = lipgloss.NewStyle().Foreground(hueRed).Bold(true)
 
+	okStyle = lipgloss.NewStyle().Foreground(hueAmber)
+
 	helpStyle = lipgloss.NewStyle().Foreground(hueMuted)
 )
 
@@ -37,8 +39,12 @@ var (
 // only "designed" screen.
 func frame(width int, subtitle, body string) string {
 	style := appBorderStyle
-	if inner := width - 6; inner > 20 { // 6 = border(2) + horizontal padding(4)
-		style = style.Width(inner)
+	// lipgloss's Width() sets the padded content block's width -- it
+	// already includes Padding, and only the border is added on top of
+	// it -- so passing width-2 here (not width-6) is what makes the
+	// text wrap at width-6, matching what every page/table is sized to.
+	if inner := width - 6; inner > 20 {
+		style = style.Width(width - 2)
 	}
 
 	header := titleStyle.Render("● huetui")
