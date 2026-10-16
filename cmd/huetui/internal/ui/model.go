@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -22,6 +23,14 @@ const (
 	stateFetchingLights
 	stateDashboard
 	stateFatal
+)
+
+// defaultWidth and defaultHeight size the very first frame, before a
+// real tea.WindowSizeMsg arrives, so the login screens never flash
+// unstyled before the terminal reports its size.
+const (
+	defaultWidth  = 72
+	defaultHeight = 24
 )
 
 // Model is the application's single Bubble Tea model. Only one state's
@@ -43,10 +52,10 @@ type Model struct {
 	addrInput textinput.Model
 
 	// stateDashboard
-	lights   []huesdk.Light
-	cursor   int
+	lights   []huesdk.Light // in the same order as table rows
+	table    lightsTable
 	toggling map[string]bool // light ID -> toggle in flight
-	message  string          // transient status line (e.g. "refreshed")
+	message  string          // transient status line (e.g. a toggle error)
 
 	width  int
 	height int
@@ -57,18 +66,23 @@ type Model struct {
 func New() Model {
 	sp := spinner.New()
 	sp.Spinner = spinner.Dot
-	sp.Style = onDotStyle
+	sp.Style = lipgloss.NewStyle().Bold(true).Foreground(hueAmber)
 
 	ti := textinput.New()
 	ti.Placeholder = "192.168.1.10"
 	ti.Prompt = "bridge address> "
 	ti.CharLimit = 64
+	ti.PromptStyle = lipgloss.NewStyle().Foreground(hueAmber)
+	ti.Cursor.Style = lipgloss.NewStyle().Foreground(huePink)
 
 	return Model{
 		state:     stateLoadingConfig,
 		spinner:   sp,
 		addrInput: ti,
+		table:     newLightsTable(),
 		toggling:  map[string]bool{},
+		width:     defaultWidth,
+		height:    defaultHeight,
 	}
 }
 
@@ -80,6 +94,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+		m.table.Resize(m.width, m.height)
 		return m, nil
 
 	case tea.KeyMsg:
@@ -124,9 +139,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case lightsLoadedMsg:
 		m.lights = msg.lights
-		if m.cursor >= len(m.lights) {
-			m.cursor = 0
-		}
+		m.table.SetLights(m.lights, m.toggling)
+		m.table.Resize(m.width, m.height)
 		m.state = stateDashboard
 		return m, nil
 
@@ -139,13 +153,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		delete(m.toggling, msg.id)
 		if msg.err != nil {
 			m.message = errorStyle.Render("toggle failed: " + msg.err.Error())
-			return m, nil
-		}
-		for i := range m.lights {
-			if m.lights[i].ID == msg.id {
-				m.lights[i].On.On = msg.on
+		} else {
+			for i := range m.lights {
+				if m.lights[i].ID == msg.id {
+					m.lights[i].On.On = msg.on
+				}
 			}
 		}
+		m.table.SetLights(m.lights, m.toggling)
 		return m, nil
 	}
 
@@ -180,52 +195,43 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 
 	switch msg.String() {
-	case "up", "k":
-		if m.cursor > 0 {
-			m.cursor--
-		}
-	case "down", "j":
-		if m.cursor < len(m.lights)-1 {
-			m.cursor++
-		}
 	case "r":
 		m.message = ""
 		m.state = stateFetchingLights
 		return m, fetchLightsCmd(m.client)
 	case "enter", " ":
-		if len(m.lights) == 0 {
-			return m, nil
-		}
-		light := m.lights[m.cursor]
-		if m.toggling[light.ID] {
+		light, ok := m.table.SelectedLight(m.lights)
+		if !ok || m.toggling[light.ID] {
 			return m, nil
 		}
 		m.toggling[light.ID] = true
 		m.message = ""
+		m.table.SetLights(m.lights, m.toggling)
 		return m, toggleLightCmd(m.client, light.ID, !light.On.On)
+	default:
+		var cmd tea.Cmd
+		m.table, cmd = m.table.Update(msg)
+		return m, cmd
 	}
-	return m, nil
 }
 
 func (m Model) View() string {
 	switch m.state {
 	case stateLoadingConfig:
-		return "\n  " + m.spinner.View() + " checking for a saved connection...\n"
+		return frame(m.width, "", "  "+m.spinner.View()+" checking for a saved connection...")
 	case stateDiscovering:
-		return "\n  " + m.spinner.View() + " looking for a Hue bridge (mDNS, then cloud discovery)...\n"
+		return frame(m.width, "", "  "+m.spinner.View()+" looking for a Hue bridge (mDNS, then cloud discovery)...")
 	case stateManualAddr:
-		return "\n" + titleStyle.Render("huetui") + "\n\n" +
-			"  no bridge found automatically.\n" +
-			"  " + m.addrInput.View() + "\n\n" +
-			helpStyle.Render("  enter to connect · esc to quit") + "\n"
+		return frame(m.width, "", "no bridge found automatically.\n\n  "+m.addrInput.View()+"\n\n"+
+			helpStyle.Render("enter to connect · esc to quit"))
 	case stateAwaitingLink:
-		return "\n  " + m.spinner.View() + " press the link button on your Hue Bridge now (" + m.addr + ")...\n"
+		return frame(m.width, m.addr, "  "+m.spinner.View()+" press the link button on your Hue Bridge now...")
 	case stateFetchingLights:
-		return "\n  " + m.spinner.View() + " loading lights...\n"
+		return frame(m.width, m.addr, "  "+m.spinner.View()+" loading lights...")
 	case stateDashboard:
 		return m.viewDashboard()
 	case stateFatal:
-		return "\n" + errorStyle.Render("  error: "+m.err.Error()) + "\n\n" + helpStyle.Render("  q to quit") + "\n"
+		return frame(m.width, "", errorStyle.Render("error: "+m.err.Error())+"\n\n"+helpStyle.Render("q to quit"))
 	}
 	return ""
 }

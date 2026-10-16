@@ -82,12 +82,30 @@ huesdk as a library. See [`cmd/huectl/README.md`](cmd/huectl/README.md)
 for the full command reference, connection precedence, and output
 formats.
 
+## huetui: the terminal UI
+
+[`cmd/huetui`](cmd/huetui) is a small [Bubble
+Tea](https://github.com/charmbracelet/bubbletea) app built on this
+library: it logs into a bridge the same way `huectl login` does
+(discovery + link-button registration, saved for next time), then shows
+every light with its on/off state and brightness and lets you toggle
+them without leaving the keyboard.
+
+```sh
+go install github.com/karoloslykos/huesdk/cmd/huetui@latest
+huetui
+```
+
+Like `huectl`, it's its own Go module for the same reason — Bubble Tea,
+Bubbles, and Lip Gloss stay out of `go.sum` for library-only consumers.
+See [`cmd/huetui/README.md`](cmd/huetui/README.md) for keybindings and
+details.
+
 ## Examples
 
 Runnable example programs demonstrating huesdk as a *library* (as
-opposed to huectl, above, which is a full application) live under
-`examples/library/`; `examples/tui/` is reserved for a future
-terminal-UI example. Each one is small and focused on one thing:
+opposed to huectl and huetui, above, which are full applications) live
+under `examples/library/`. Each one is small and focused on one thing:
 
 - [`discovery`](examples/library/discovery) — the three ways to locate a
   bridge (mDNS, cloud, manual IP) and the link-button registration flow.
