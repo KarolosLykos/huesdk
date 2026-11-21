@@ -522,7 +522,7 @@ func (d *dashboard) View() string {
 	// pane. Pre-equalizing the heights here means JoinHorizontal has
 	// nothing to pad and both borders close on the same line.
 	sidebarBox := plainBoxColored(sidebarOuterWidth, hueBlue, padToRows(d.sidebar.View(d.focus == focusSidebar), d.sidebarContentRows))
-	mainBox := frameColored(d.width-sidebarOuterWidth, huePink, d.addr, padToRows(d.mainContent(), d.mainContentRows))
+	mainBox := frameColored(d.width-sidebarOuterWidth, huePink, d.addr, padToRows(keepLastLine(d.mainContent(), d.mainContentRows), d.mainContentRows))
 	topRow := lipgloss.JoinHorizontal(lipgloss.Top, sidebarBox, mainBox)
 
 	// -6 here mirrors frame()'s own header+blank-line cost (border+padding
@@ -556,6 +556,18 @@ func (d *dashboard) renderHeader() string {
 // comment) -- forcing the box to a size by padding its content first
 // is the one way this project has found to reliably control a
 // bordered box's rendered dimensions.
+// keepLastLine fits content into rows lines by dropping lines just
+// above its last one, rather than the last one itself. Every page ends
+// with its help line, so on a terminal too short for the whole page
+// this loses some body instead of the line that says which keys work.
+func keepLastLine(content string, rows int) string {
+	lines := strings.Split(content, "\n")
+	if rows < 2 || len(lines) <= rows {
+		return content
+	}
+	return strings.Join(append(lines[:rows-1], lines[len(lines)-1]), "\n")
+}
+
 func padToRows(content string, rows int) string {
 	lines := strings.Split(content, "\n")
 	for len(lines) < rows {

@@ -124,3 +124,24 @@ func TestSidebarFitsAtMinimumHeight(t *testing.T) {
 		}
 	}
 }
+
+func TestKeepLastLine(t *testing.T) {
+	if got := keepLastLine("a\nb\nc\nhelp", 3); got != "a\nb\nhelp" {
+		t.Errorf("keepLastLine = %q", got)
+	}
+	if got := keepLastLine("a\nhelp", 3); got != "a\nhelp" {
+		t.Errorf("keepLastLine on short content = %q", got)
+	}
+}
+
+// TestDetailPageHelpVisibleAtMinimumSize guards keepLastLine's purpose:
+// a light detail page is taller than the main pane at the minimum
+// terminal size, and its help line must still show.
+func TestDetailPageHelpVisibleAtMinimumSize(t *testing.T) {
+	light := colorLight(t)
+	d := newDashboard(nil, "addr", snapshot{lights: []huesdk.Light{light}}, minDashboardWidth, minDashboardHeight)
+	d.Update(pushMsg{page: newLightDetailPage(nil, light)})
+	if !strings.Contains(d.View(), "esc back") {
+		t.Errorf("help line cut off at %dx%d:\n%s", minDashboardWidth, minDashboardHeight, d.View())
+	}
+}
