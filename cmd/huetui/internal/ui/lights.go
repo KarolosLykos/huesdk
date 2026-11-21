@@ -39,6 +39,8 @@ const (
 	colSensorTypeWidth = 13
 	colReadingWidth    = 17
 	colEnabledWidth    = 9
+	colKindWidth       = 13
+	colAutoStateWidth  = 14
 	minNameWidth       = 12
 	cellPaddingPerCol  = 2 // table.Styles.Cell has Padding(0, 1)
 	frameOverhead      = 6 // frame()'s border(2) + horizontal padding(4)

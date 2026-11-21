@@ -20,12 +20,15 @@ import (
 // sidebar's content budget is height-25 rows (see Resize). Tune here if
 // a real terminal run finds the fit still too tight.
 const (
-	minDashboardWidth  = 100
+	minDashboardWidth  = 105
 	minDashboardHeight = 36
 )
 
 const (
-	sidebarOuterWidth = 18
+	// Fits the longest entry, "▸ ◫ Entertainment" (17 columns), inside
+	// border+padding (6). minDashboardWidth moves with it, so the main
+	// pane's own minimum width stays where the tables were tuned for.
+	sidebarOuterWidth = 23
 	logOuterHeight    = 9
 	headerOuterHeight = 10
 )
@@ -190,6 +193,12 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 	case sceneCreatedMsg:
 		d.logSceneCreated(msg)
 		return d.refreshAfterCreate(msg.err, d.updateTop(msg))
+
+	case automationUpdatedMsg:
+		d.logAutomationUpdated(msg)
+		applyAutomationUpdate(&d.snap, msg)
+		d.resyncStack()
+		return d.updateTop(msg)
 
 	case deviceUpdatedMsg:
 		d.logDeviceUpdated(msg)
@@ -398,6 +407,30 @@ func (d *dashboard) logSceneCreated(msg sceneCreatedMsg) {
 		return
 	}
 	d.log.appendf("you", "created scene %s", msg.name)
+}
+
+func (d *dashboard) logAutomationUpdated(msg automationUpdatedMsg) {
+	name := msg.id
+	for _, r := range buildAutomationRows(d.snap) {
+		if r.id == msg.id {
+			name = r.name
+		}
+	}
+	kind := strings.ToLower(msg.kind.label())
+	switch {
+	case msg.err != nil:
+		d.log.appendf("you", "change %s %s failed: %s", kind, name, msg.err)
+	case msg.name != "":
+		d.log.appendf("you", "renamed %s %s to %s", kind, name, msg.name)
+	case msg.kind == automationSmartScene && *msg.on:
+		d.log.appendf("you", "started smart scene %s", name)
+	case msg.kind == automationSmartScene:
+		d.log.appendf("you", "stopped smart scene %s", name)
+	case *msg.on:
+		d.log.appendf("you", "enabled automation %s", name)
+	default:
+		d.log.appendf("you", "disabled automation %s", name)
+	}
 }
 
 func (d *dashboard) logDeviceUpdated(msg deviceUpdatedMsg) {
@@ -703,6 +736,8 @@ func (d *dashboard) applyEvent(ev huesdk.Event) {
 					break
 				}
 			}
+		case "behavior_instance", "smart_scene":
+			mergeAutomationEvent(&d.snap, res)
 		default:
 			mergeSensorEvent(&d.snap, res)
 		}

@@ -62,6 +62,7 @@ const (
 	tabScenes
 	tabDevices
 	tabSensors
+	tabAutomations
 	tabCount
 )
 
@@ -79,6 +80,8 @@ func (k tabKind) label() string {
 		return "Devices"
 	case tabSensors:
 		return "Sensors"
+	case tabAutomations:
+		return "Automations"
 	default:
 		return ""
 	}
@@ -102,6 +105,7 @@ type categoryPage struct {
 	roomNameByID  map[string]string
 	zoneNameByID  map[string]string
 	sensorRows    []sensorRow
+	autoRows      []automationRow
 
 	active         tabKind
 	rooms          simpleTable
@@ -110,6 +114,7 @@ type categoryPage struct {
 	scenes         simpleTable
 	devices        simpleTable
 	sensors        simpleTable
+	automations    simpleTable
 	togglingLights map[string]bool
 
 	width, height int
@@ -143,6 +148,11 @@ func newCategoryPage(client *huesdk.Client, snap snapshot, width, height int) *c
 			table.Column{Title: "Type", Width: colSensorTypeWidth},
 			table.Column{Title: "Reading", Width: colReadingWidth},
 			table.Column{Title: "Enabled", Width: colEnabledWidth},
+		),
+		automations: newSimpleTable("Name",
+			table.Column{Title: "Kind", Width: colKindWidth},
+			table.Column{Title: "Runs", Width: colRoomWidth},
+			table.Column{Title: "State", Width: colAutoStateWidth},
 		),
 		togglingLights: map[string]bool{},
 	}
@@ -178,6 +188,21 @@ func (p *categoryPage) setSnapshot(snap snapshot) {
 	p.sensorRows = buildSensorRows(snap)
 	p.sensors.SetRows(sensorTableRows(p.sensorRows))
 	p.resizeSensors()
+	p.autoRows = buildAutomationRows(snap)
+	p.automations.SetRows(automationTableRows(p.autoRows))
+	p.resizeAutomations()
+}
+
+func (p *categoryPage) automationsNote() string {
+	return unavailableNote(p.snap, "behavior_instance", "smart_scene")
+}
+
+func (p *categoryPage) resizeAutomations() {
+	h := p.height
+	if p.automationsNote() != "" {
+		h--
+	}
+	p.automations.Resize(p.width, h)
 }
 
 func (p *categoryPage) sensorsNote() string {
@@ -296,6 +321,7 @@ func (p *categoryPage) Resize(width, height int) {
 	p.scenes.Resize(width, height)
 	p.devices.Resize(width, height)
 	p.resizeSensors()
+	p.resizeAutomations()
 }
 
 func (p *categoryPage) Update(msg tea.Msg) (page, tea.Cmd) {
@@ -441,6 +467,10 @@ func (p *categoryPage) openDetail() tea.Cmd {
 		if i := p.devices.Cursor(); i >= 0 && i < len(p.snap.devices) {
 			return push(newDeviceDetailPage(p.client, p.snap.devices[i], p.snap))
 		}
+	case tabAutomations:
+		if r, ok := p.selectedAutomation(); ok {
+			return push(newAutomationDetailPage(p.client, p.snap, r))
+		}
 	case tabSensors:
 		if r, ok := p.selectedSensor(); ok {
 			if r.adjustable() {
@@ -480,6 +510,10 @@ func (p *categoryPage) openInfo() tea.Cmd {
 		if r, ok := p.selectedSensor(); ok {
 			return openSensorInfo(r)
 		}
+	case tabAutomations:
+		if r, ok := p.selectedAutomation(); ok {
+			return openAutomationInfo(p.snap, r)
+		}
 	}
 	return nil
 }
@@ -512,8 +546,21 @@ func (p *categoryPage) quickAction() tea.Cmd {
 			p.message = ""
 			return setSensorEnabledCmd(p.client, r.kind, r.id, !r.enabled)
 		}
+	case tabAutomations:
+		if r, ok := p.selectedAutomation(); ok {
+			p.message = ""
+			return toggleAutomationCmd(p.client, r.kind, r.id, !r.on)
+		}
 	}
 	return nil
+}
+
+func (p *categoryPage) selectedAutomation() (automationRow, bool) {
+	i := p.automations.Cursor()
+	if i < 0 || i >= len(p.autoRows) {
+		return automationRow{}, false
+	}
+	return p.autoRows[i], true
 }
 
 // groupMembers returns the current lights of the room or zone ref
@@ -550,6 +597,14 @@ func (p *categoryPage) confirmDeleteSelected() tea.Cmd {
 				return nil
 			}
 			return confirmDelete(p.client, kindDevice, d.ID, d.Metadata.Name)
+		}
+	case tabAutomations:
+		if r, ok := p.selectedAutomation(); ok {
+			kind := kindAutomation
+			if r.kind == automationSmartScene {
+				kind = kindSmartScene
+			}
+			return confirmDelete(p.client, kind, r.id, r.name)
 		}
 	}
 	return nil
@@ -597,6 +652,8 @@ func (p *categoryPage) delegateToActiveTable(msg tea.Msg) tea.Cmd {
 		p.devices, cmd = p.devices.Update(msg)
 	case tabSensors:
 		p.sensors, cmd = p.sensors.Update(msg)
+	case tabAutomations:
+		p.automations, cmd = p.automations.Update(msg)
 	}
 	return cmd
 }
@@ -620,6 +677,11 @@ func (p *categoryPage) View() string {
 		if note := p.sensorsNote(); note != "" {
 			b.WriteString("\n" + helpStyle.Render(note))
 		}
+	case tabAutomations:
+		b.WriteString(p.automations.View())
+		if note := p.automationsNote(); note != "" {
+			b.WriteString("\n" + helpStyle.Render(note))
+		}
 	}
 
 	if p.message != "" {
@@ -636,6 +698,8 @@ func (p *categoryPage) helpLine() string {
 		return "↑/↓ select · enter detail · i info · space identify · d delete"
 	case tabSensors:
 		return "↑/↓ select · enter detail · i info · space enable/disable"
+	case tabAutomations:
+		return "↑/↓ select · enter detail · i info · space on/off · d delete"
 	}
 	var b strings.Builder
 	b.WriteString("↑/↓ select · enter detail · i info · space ")

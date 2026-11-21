@@ -38,6 +38,10 @@ type snapshot struct {
 	switchInputs       []huesdk.SwitchInputConfiguration
 	powerOutputs       []huesdk.PowerOutputConfiguration
 	zigbeeConns        []huesdk.ZigbeeConnectivity
+	behaviorInstances  []huesdk.BehaviorInstance
+	behaviorScripts    []huesdk.BehaviorScript
+	behaviorFormulas   []huesdk.BehaviorScriptFormula
+	smartScenes        []huesdk.SmartScene
 
 	unavailable map[string]error // keyed by CLIP v2 resource type
 }
@@ -150,6 +154,13 @@ func fetchExtras(ctx context.Context, client *huesdk.Client, snap *snapshot) {
 		snap.powerOutputs, err = client.GetPowerOutputConfigurations(ctx)
 		return
 	})
+	extra("behavior_instance", func() (err error) { snap.behaviorInstances, err = client.GetBehaviorInstances(ctx); return })
+	extra("behavior_script", func() (err error) { snap.behaviorScripts, err = client.GetBehaviorScripts(ctx); return })
+	extra("behavior_script_formula", func() (err error) {
+		snap.behaviorFormulas, err = client.GetBehaviorScriptFormulas(ctx)
+		return
+	})
+	extra("smart_scene", func() (err error) { snap.smartScenes, err = client.GetSmartScenes(ctx); return })
 	extra("zigbee_connectivity", func() (err error) { snap.zigbeeConns, err = client.GetZigbeeConnectivities(ctx); return })
 }
 

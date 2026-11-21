@@ -145,3 +145,14 @@ func TestDetailPageHelpVisibleAtMinimumSize(t *testing.T) {
 		t.Errorf("help line cut off at %dx%d:\n%s", minDashboardWidth, minDashboardHeight, d.View())
 	}
 }
+
+// TestSidebarLabelsFitOnOneLine guards sidebarOuterWidth: a label that
+// wraps breaks the sidebar box's alignment with the main pane.
+func TestSidebarLabelsFitOnOneLine(t *testing.T) {
+	inner := sidebarOuterWidth - 6
+	for i := sidebarItem(0); i < sidebarCount; i++ {
+		if w := len([]rune("▸ " + i.icon() + " " + i.label())); w > inner {
+			t.Errorf("sidebar entry %q is %d wide, sidebar fits %d", i.label(), w, inner)
+		}
+	}
+}

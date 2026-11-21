@@ -10,13 +10,14 @@ import "strings"
 // terminal/font and would risk reintroducing the width bugs fixed twice
 // already this project.
 const (
-	iconBridge = "◈"
-	iconRoom   = "▣"
-	iconZone   = "▦"
-	iconLights = "◆" // the Lights category itself, in the sidebar
-	iconScene  = "▶"
-	iconDevice = "◘"
-	iconSensor = "◍"
+	iconBridge     = "◈"
+	iconRoom       = "▣"
+	iconZone       = "▦"
+	iconLights     = "◆" // the Lights category itself, in the sidebar
+	iconScene      = "▶"
+	iconDevice     = "◘"
+	iconSensor     = "◍"
+	iconAutomation = "◷"
 
 	iconLightBulb      = "◎" // round bulb shapes: classic/sultan/candle/luster/vintage bulbs
 	iconLightStrip     = "▬" // hue_lightstrip and anything else with "strip" in its archetype
@@ -47,6 +48,8 @@ func (i sidebarItem) icon() string {
 		return iconDevice
 	case sidebarSensors:
 		return iconSensor
+	case sidebarAutomations:
+		return iconAutomation
 	default:
 		return ""
 	}

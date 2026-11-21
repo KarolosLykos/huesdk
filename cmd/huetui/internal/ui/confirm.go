@@ -53,6 +53,10 @@ const (
 	kindZone   resourceKind = "zone"
 	kindScene  resourceKind = "scene"
 	kindDevice resourceKind = "device"
+	// Automations: named after what the user sees, not the API's
+	// behavior_instance/smart_scene.
+	kindAutomation resourceKind = "automation"
+	kindSmartScene resourceKind = "smart scene"
 )
 
 type resourceDeletedMsg struct {
@@ -75,6 +79,10 @@ func deleteResourceCmd(client *huesdk.Client, kind resourceKind, id, name string
 			_, err = client.DeleteScene(ctx, id)
 		case kindDevice:
 			_, err = client.DeleteDevice(ctx, id)
+		case kindAutomation:
+			_, err = client.DeleteBehaviorInstance(ctx, id)
+		case kindSmartScene:
+			_, err = client.DeleteSmartScene(ctx, id)
 		default:
 			err = fmt.Errorf("can't delete a %s", kind)
 		}
@@ -104,6 +112,10 @@ func removeDeleted(snap *snapshot, msg resourceDeletedMsg) {
 		snap.zones = without(snap.zones, func(z huesdk.Zone) bool { return z.ID == msg.id })
 	case kindScene:
 		snap.scenes = without(snap.scenes, func(s huesdk.Scene) bool { return s.ID == msg.id })
+	case kindAutomation:
+		snap.behaviorInstances = without(snap.behaviorInstances, func(b huesdk.BehaviorInstance) bool { return b.ID == msg.id })
+	case kindSmartScene:
+		snap.smartScenes = without(snap.smartScenes, func(s huesdk.SmartScene) bool { return s.ID == msg.id })
 	case kindDevice:
 		// Deleting a device takes its services with it on the bridge, so
 		// its lights and sensors go too.
