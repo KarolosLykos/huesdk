@@ -7,6 +7,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -673,7 +674,8 @@ func (d *dashboard) View() string {
 	// pane. Pre-equalizing the heights here means JoinHorizontal has
 	// nothing to pad and both borders close on the same line.
 	sidebarBox := plainBoxColored(sidebarOuterWidth, hueBlue, padToRows(d.sidebar.View(d.focus == focusSidebar), d.sidebarContentRows))
-	mainBox := frameColored(d.width-sidebarOuterWidth, huePink, d.addr, padToRows(keepLastLine(d.mainContent(), d.mainContentRows), d.mainContentRows))
+	mainContent := truncateLines(d.mainContent(), d.width-sidebarOuterWidth-frameOverhead)
+	mainBox := frameColored(d.width-sidebarOuterWidth, huePink, d.addr, padToRows(keepLastLine(mainContent, d.mainContentRows), d.mainContentRows))
 	topRow := lipgloss.JoinHorizontal(lipgloss.Top, sidebarBox, mainBox)
 
 	// -6 here mirrors frame()'s own header+blank-line cost (border+padding
@@ -707,6 +709,21 @@ func (d *dashboard) renderHeader() string {
 // comment) -- forcing the box to a size by padding its content first
 // is the one way this project has found to reliably control a
 // bordered box's rendered dimensions.
+// truncateLines cuts every line of content to at most width columns.
+// The main pane's frame wraps anything wider, and a wrapped line makes
+// the pane a row taller than the sidebar beside it, breaking the layout
+// -- so a too-long line (a page's help line on a narrow terminal, say)
+// loses its end instead.
+func truncateLines(content string, width int) string {
+	lines := strings.Split(content, "\n")
+	for i, l := range lines {
+		if ansi.StringWidth(l) > width {
+			lines[i] = ansi.Truncate(l, width, "…")
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 // keepLastLine fits content into rows lines by dropping lines just
 // above its last one, rather than the last one itself. Every page ends
 // with its help line, so on a terminal too short for the whole page

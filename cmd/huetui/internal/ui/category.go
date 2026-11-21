@@ -827,7 +827,7 @@ func (p *categoryPage) helpLine() string {
 	case tabEntertainment:
 		return "↑/↓ select · enter detail · i info · n new area · d delete"
 	case tabSecurity:
-		return "↑/↓ select · enter detail · i info · space enable/disable · n new area · d delete"
+		return "↑/↓ select · enter detail · i info · space on/off · n new area · d delete"
 	}
 	var b strings.Builder
 	b.WriteString("↑/↓ select · enter detail · i info · space ")

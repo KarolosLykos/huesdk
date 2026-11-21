@@ -589,7 +589,7 @@ func (p *motionAreaDetailPage) View() string {
 	if p.message != "" {
 		fmt.Fprintf(&b, "\n%s\n", p.message)
 	}
-	help := "↑/↓ move · ←/→ room · enter cameras · space enable/disable · r rename · esc back"
+	help := "↑/↓ move · ←/→ room · enter cameras · space on/off · r rename · esc back"
 	if p.renaming {
 		help = "enter save · esc cancel"
 	}

@@ -187,3 +187,34 @@ func TestDashboard_BridgeInfoFromSidebarCloses(t *testing.T) {
 		t.Errorf("esc left %d pages on the stack, want 1", len(d.stack))
 	}
 }
+
+// TestHelpLinesFitAtMinimumWidth keeps every category's help line short
+// enough to show whole at the smallest width the dashboard draws at
+// (truncateLines would cut it otherwise, losing keys off the end).
+func TestHelpLinesFitAtMinimumWidth(t *testing.T) {
+	inner := minDashboardWidth - sidebarOuterWidth - frameOverhead
+	p := newCategoryPage(nil, snapshot{}, 110, 40)
+	for k := tabKind(0); k < tabCount; k++ {
+		p.active = k
+		if w := len([]rune(p.helpLine())); w > inner {
+			t.Errorf("%s help line is %d wide, main pane fits %d: %q", k.label(), w, inner, p.helpLine())
+		}
+	}
+}
+
+// TestDashboard_LongLinesDontBreakLayout: a line wider than the main
+// pane must be cut, not wrapped -- wrapping makes the pane taller than
+// the sidebar and misaligns the two boxes.
+func TestDashboard_LongLinesDontBreakLayout(t *testing.T) {
+	d := newDashboard(nil, "addr", snapshot{}, minDashboardWidth, minDashboardHeight)
+	d.Update(pushMsg{page: &infoPage{title: "x", fields: [][2]string{{"Long", strings.Repeat("abcdefghij", 20)}}}})
+	found := false
+	for _, line := range strings.Split(d.View(), "\n") {
+		if strings.Count(line, "╰") == 2 {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("a long line broke the sidebar/main alignment:\n%s", d.View())
+	}
+}
