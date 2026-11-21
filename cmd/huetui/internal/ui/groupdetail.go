@@ -56,7 +56,7 @@ type groupDetailPage struct {
 	message  string
 }
 
-func newGroupDetailPage(client *huesdk.Client, kind groupKind, info groupInfo, members []huesdk.Light, groupedLights []huesdk.GroupedLight, width, height int) *groupDetailPage {
+func newGroupDetailPage(client *huesdk.Client, kind groupKind, info groupInfo, members []huesdk.Light, groupedLights []huesdk.GroupedLight, unreachable map[string]bool, width, height int) *groupDetailPage {
 	p := &groupDetailPage{
 		client:     client,
 		kind:       kind,
@@ -70,6 +70,7 @@ func newGroupDetailPage(client *huesdk.Client, kind groupKind, info groupInfo, m
 		p.on = gl.On
 		p.dimming = gl.Dimming
 	}
+	p.membersTbl.SetUnreachable(unreachable)
 	p.membersTbl.SetLights(members, nil, map[string]bool{})
 	p.membersTbl.Resize(width, height-groupHeaderRows)
 	return p
@@ -83,6 +84,11 @@ func (p *groupDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		p.membersTbl.Resize(msg.Width, msg.Height-groupHeaderRows)
+		return p, nil
+
+	case snapshotLoadedMsg:
+		p.membersTbl.SetUnreachable(unreachableDevices(msg.snap))
+		p.membersTbl.SetLights(p.members, nil, map[string]bool{})
 		return p, nil
 
 	case groupToggledMsg:
@@ -133,7 +139,9 @@ func (p *groupDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 		return p, toggleGroupCmd(p.client, p.groupedLightID, !p.on.On)
 	case "enter":
 		if light, ok := p.membersTbl.SelectedLight(p.members); ok {
-			return p, push(newLightDetailPage(p.client, light))
+			ld := newLightDetailPage(p.client, light)
+			ld.unreachable = p.membersTbl.unreachable[light.Owner.RID]
+			return p, push(ld)
 		}
 		return p, nil
 	default:

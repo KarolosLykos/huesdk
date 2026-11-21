@@ -110,6 +110,7 @@ type categoryPage struct {
 	snap   snapshot
 
 	// derived from snap by setSnapshot
+	unreachable   map[string]bool // device IDs, see unreachableDevices
 	roomByDevice  map[string]string
 	zonesByDevice map[string][]string
 	roomMembers   map[string][]huesdk.Light
@@ -197,6 +198,8 @@ func (p *categoryPage) Title() string { return p.active.label() }
 
 func (p *categoryPage) setSnapshot(snap snapshot) {
 	p.snap = snap
+	p.unreachable = unreachableDevices(snap)
+	p.lights.SetUnreachable(p.unreachable)
 	p.roomByDevice = deviceRoom(snap.rooms)
 	p.zonesByDevice = deviceZones(snap.zones)
 	p.roomMembers = roomLights(snap.lights, p.roomByDevice)
@@ -301,7 +304,7 @@ func (p *categoryPage) rebuildRoomsTable() {
 			iconRoom + " " + r.Metadata.Name,
 			groupStateCell(gl, found),
 			dimmingBar(groupDimming(gl, found)),
-			fmt.Sprintf("%d", len(p.roomMembers[r.ID])),
+			memberCountCell(p.roomMembers[r.ID], p.unreachable),
 		}
 	}
 	p.rooms.SetRows(rows)
@@ -315,7 +318,7 @@ func (p *categoryPage) rebuildZonesTable() {
 			iconZone + " " + z.Metadata.Name,
 			groupStateCell(gl, found),
 			dimmingBar(groupDimming(gl, found)),
-			fmt.Sprintf("%d", len(p.zoneMembers[z.ID])),
+			memberCountCell(p.zoneMembers[z.ID], p.unreachable),
 		}
 	}
 	p.zones.SetRows(rows)
@@ -536,16 +539,18 @@ func (p *categoryPage) openDetail() tea.Cmd {
 	case tabRooms:
 		if i := p.rooms.Cursor(); i >= 0 && i < len(p.snap.rooms) {
 			r := p.snap.rooms[i]
-			return push(newGroupDetailPage(p.client, groupRoom, roomGroupInfo(r), p.roomMembers[r.ID], p.snap.groupedLights, p.width, p.height))
+			return push(newGroupDetailPage(p.client, groupRoom, roomGroupInfo(r), p.roomMembers[r.ID], p.snap.groupedLights, p.unreachable, p.width, p.height))
 		}
 	case tabZones:
 		if i := p.zones.Cursor(); i >= 0 && i < len(p.snap.zones) {
 			z := p.snap.zones[i]
-			return push(newGroupDetailPage(p.client, groupZone, zoneGroupInfo(z), p.zoneMembers[z.ID], p.snap.groupedLights, p.width, p.height))
+			return push(newGroupDetailPage(p.client, groupZone, zoneGroupInfo(z), p.zoneMembers[z.ID], p.snap.groupedLights, p.unreachable, p.width, p.height))
 		}
 	case tabLights:
 		if light, ok := p.lights.SelectedLight(p.snap.lights); ok {
-			return push(newLightDetailPage(p.client, light))
+			ld := newLightDetailPage(p.client, light)
+			ld.unreachable = p.unreachable[light.Owner.RID]
+			return push(ld)
 		}
 	case tabScenes:
 		if i := p.scenes.Cursor(); i >= 0 && i < len(p.snap.scenes) {

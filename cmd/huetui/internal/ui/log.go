@@ -86,11 +86,11 @@ func (p *logPane) View(rows int) string {
 // which compared two full snapshots. An Event's ResourceEvent deltas
 // already *are* the diff, so there's nothing to compare: each present
 // field on a "light" delta directly produces the same wording diffLights
-// used to produce. Any other resource type (e.g. "grouped_light") is
-// skipped -- out of scope here, matching diffLights' prior "lights only"
-// scope; grouped_light aggregates are still kept in sync in d.snap (see
-// dashboard.go's applyEvent) for other UI reads, just not logged on their
-// own.
+// used to produce. A "zigbee_connectivity" delta is logged too, when a
+// device becomes unreachable or reachable again (see
+// reachabilityLogEntry). Any other resource type (e.g. "grouped_light")
+// is skipped -- it's still kept in sync in d.snap (see dashboard.go's
+// applyEvent) for other UI reads, just not logged on its own.
 func logEntriesForEvent(snap snapshot, ev huesdk.Event) []logEntry {
 	now := time.Now()
 	var entries []logEntry
@@ -99,6 +99,12 @@ func logEntriesForEvent(snap snapshot, ev huesdk.Event) []logEntry {
 	}
 
 	for _, res := range ev.Data {
+		if res.RType == "zigbee_connectivity" {
+			if msg := reachabilityLogEntry(snap, res); msg != "" {
+				entries = append(entries, logEntry{time: now, source: "external", message: msg})
+			}
+			continue
+		}
 		if res.RType != "light" {
 			continue
 		}

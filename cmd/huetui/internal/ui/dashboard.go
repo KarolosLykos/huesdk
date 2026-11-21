@@ -943,6 +943,8 @@ func (d *dashboard) applyEvent(ev huesdk.Event) {
 			mergeEntertainmentEvent(&d.snap, res)
 		case "motion_area_configuration":
 			mergeMotionAreaEvent(&d.snap, res)
+		case "zigbee_connectivity":
+			mergeZigbeeEvent(&d.snap, res)
 		default:
 			mergeSensorEvent(&d.snap, res)
 		}

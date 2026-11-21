@@ -52,8 +52,9 @@ type lightDetailPage struct {
 	sat       float64 // 0-1
 	mirek     int
 
-	toggling bool
-	message  string
+	toggling    bool
+	unreachable bool // the bridge can't reach it; see unreachableDevices
+	message     string
 }
 
 func newLightDetailPage(client *huesdk.Client, light huesdk.Light) *lightDetailPage {
@@ -108,6 +109,12 @@ func (p *lightDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 			p.light.On.On = msg.on
 			p.message = ""
 		}
+		return p, nil
+
+	case snapshotLoadedMsg:
+		// Only reachability is taken from a resync: the light's own state
+		// here is what the user is editing, and stays as they left it.
+		p.unreachable = unreachableDevices(msg.snap)[p.light.Owner.RID]
 		return p, nil
 
 	case lightUpdatedMsg:
@@ -238,6 +245,9 @@ func (p *lightDetailPage) sendColor(xy huesdk.XY) tea.Cmd {
 func (p *lightDetailPage) View() string {
 	rows := p.visibleRows()
 	var b strings.Builder
+	if p.unreachable {
+		b.WriteString(warnStyle.Render("△ unreachable -- the bridge can't reach this light right now") + "\n\n")
+	}
 
 	for i, row := range rows {
 		marker := "  "

@@ -34,7 +34,7 @@ func toggleLightCmd(client *huesdk.Client, id string, on bool) tea.Cmd {
 // simpleTable.Resize.
 const (
 	colRoomWidth       = 16
-	colStateWidth      = 10 // "○ off" / "● on" / "… toggling" / "—"
+	colStateWidth      = 13 // "○ off" / "● on" / "… toggling" / "△ unreachable"
 	colBrightnessWidth = 18 // a 10-cell bar plus " 100%"
 	colModelWidth      = 22
 	colSoftwareWidth   = 17
@@ -126,8 +126,13 @@ func (t *simpleTable) Resize(width, height int) {
 // room/zone detail's nested member list (where it would be redundant).
 type lightsTable struct {
 	simpleTable
-	showRoom bool
+	showRoom    bool
+	unreachable map[string]bool // device IDs; see unreachableDevices
 }
+
+// SetUnreachable sets which devices the next SetLights marks as
+// unreachable.
+func (t *lightsTable) SetUnreachable(devices map[string]bool) { t.unreachable = devices }
 
 func newLightsTable(showRoom bool) lightsTable {
 	var fixed []table.Column
@@ -163,7 +168,11 @@ func (t *lightsTable) SetLights(lights []huesdk.Light, roomNames []string, toggl
 			}
 			row = append(row, name)
 		}
-		row = append(row, onStateCell(&light.On, toggling[light.ID]), dimmingBar(light.Dimming))
+		state := onStateCell(&light.On, toggling[light.ID])
+		if t.unreachable[light.Owner.RID] && !toggling[light.ID] {
+			state = "△ unreachable"
+		}
+		row = append(row, state, dimmingBar(light.Dimming))
 		rows[i] = row
 	}
 	t.SetRows(rows)
