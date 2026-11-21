@@ -180,6 +180,16 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 		d.logGroupCreated(msg)
 		return d.refreshAfterCreate(msg.err, d.updateTop(msg))
 
+	case sceneUpdatedMsg:
+		d.logSceneUpdated(msg)
+		applySceneUpdate(&d.snap, msg)
+		d.resyncStack()
+		return d.updateTop(msg)
+
+	case sceneCreatedMsg:
+		d.logSceneCreated(msg)
+		return d.refreshAfterCreate(msg.err, d.updateTop(msg))
+
 	case resourceDeletedMsg:
 		d.logResourceDeleted(msg)
 		removeDeleted(&d.snap, msg)
@@ -357,6 +367,26 @@ func (d *dashboard) refreshAfterCreate(err error, cmd tea.Cmd) tea.Cmd {
 		return cmd
 	}
 	return tea.Batch(cmd, fetchSnapshotCmd(d.client))
+}
+
+func (d *dashboard) logSceneUpdated(msg sceneUpdatedMsg) {
+	name := d.sceneName(msg.id)
+	switch {
+	case msg.err != nil:
+		d.log.appendf("you", "update scene %s failed: %s", name, msg.err)
+	case msg.name != "":
+		d.log.appendf("you", "renamed scene %s to %s", name, msg.name)
+	default:
+		d.log.appendf("you", "saved current light states to scene %s", name)
+	}
+}
+
+func (d *dashboard) logSceneCreated(msg sceneCreatedMsg) {
+	if msg.err != nil {
+		d.log.appendf("you", "create scene %s failed: %s", msg.name, msg.err)
+		return
+	}
+	d.log.appendf("you", "created scene %s", msg.name)
 }
 
 func (d *dashboard) logResourceDeleted(msg resourceDeletedMsg) {

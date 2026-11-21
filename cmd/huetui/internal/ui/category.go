@@ -375,6 +375,8 @@ func (p *categoryPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 			return p, push(newGroupCreatePage(p.client, groupRoom, p.unassigned))
 		case tabZones:
 			return p, push(newGroupCreatePage(p.client, groupZone, p.snap.lights))
+		case tabScenes:
+			return p, push(newSceneCreatePage(p.client, sceneGroupChoices(p.snap, p.roomMembers, p.zoneMembers)))
 		}
 		return p, nil
 	case "d":
@@ -408,7 +410,8 @@ func (p *categoryPage) openDetail() tea.Cmd {
 		}
 	case tabScenes:
 		if i := p.scenes.Cursor(); i >= 0 && i < len(p.snap.scenes) {
-			return push(newSceneDetailPage(p.client, p.snap.scenes[i], p.snap.lights))
+			s := p.snap.scenes[i]
+			return push(newSceneDetailPage(p.client, s, p.snap.lights, p.groupMembers(s.Group)))
 		}
 	case tabSensors:
 		if r, ok := p.selectedSensor(); ok {
@@ -482,6 +485,15 @@ func (p *categoryPage) quickAction() tea.Cmd {
 		}
 	}
 	return nil
+}
+
+// groupMembers returns the current lights of the room or zone ref
+// points at.
+func (p *categoryPage) groupMembers(ref huesdk.ResourceRef) []huesdk.Light {
+	if ref.RType == "zone" {
+		return p.zoneMembers[ref.RID]
+	}
+	return p.roomMembers[ref.RID]
 }
 
 func (p *categoryPage) confirmDeleteSelected() tea.Cmd {
@@ -596,6 +608,8 @@ func (p *categoryPage) helpLine() string {
 		b.WriteString(" · n new room")
 	case tabZones:
 		b.WriteString(" · n new zone")
+	case tabScenes:
+		b.WriteString(" · n new scene")
 	}
 	if p.active != tabLights {
 		b.WriteString(" · d delete")
