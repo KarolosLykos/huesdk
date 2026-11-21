@@ -277,15 +277,20 @@ func (d *dashboard) updateTop(msg tea.Msg) tea.Cmd {
 }
 
 func (d *dashboard) handleKey(msg tea.KeyMsg) tea.Cmd {
+	// A pushed page owns the keyboard, whichever pane had focus when it
+	// was pushed (the Bridge row's "i" pushes from the sidebar) -- and
+	// that includes the global keys: the page may be typing into a text
+	// field (a name with an "r" or "q" in it) or use the key itself
+	// (e.g. "r" to rename).
+	if len(d.stack) > 1 {
+		return d.updateTop(msg)
+	}
 	switch msg.String() {
 	case "r":
 		return fetchSnapshotCmd(d.client)
 	case "q":
-		if len(d.stack) == 1 {
-			d.cancel()
-			return tea.Quit
-		}
-		return nil
+		d.cancel()
+		return tea.Quit
 	}
 
 	if d.focus == focusSidebar {
@@ -309,25 +314,23 @@ func (d *dashboard) handleKey(msg tea.KeyMsg) tea.Cmd {
 		}
 	}
 
-	// focus == focusMain
-	if len(d.stack) == 1 {
-		switch msg.String() {
-		case "esc", "left", "h":
-			d.focus = focusSidebar
-			return nil
+	// focus == focusMain, on the category page itself
+	switch msg.String() {
+	case "esc", "left", "h":
+		d.focus = focusSidebar
+		return nil
+	}
+	// The Bridge row has no table of its own -- its "page" is just the
+	// overview card in mainContent() -- so only "i" (bridge info) does
+	// anything here; falling through to updateTop() for any other key
+	// would hand it to categoryPage, whose openDetail/openInfo/
+	// quickAction act on whatever resource tab was last active (e.g.
+	// Rooms), not the bridge.
+	if d.sidebar.Selected() == sidebarBridge {
+		if msg.String() == "i" {
+			return openBridgeInfo(d.client, d.addr, d.snap)
 		}
-		// The Bridge row has no table of its own -- its "page" is just the
-		// overview card in mainContent() -- so only "i" (bridge info) does
-		// anything here; falling through to updateTop() for any other key
-		// would hand it to categoryPage, whose openDetail/openInfo/
-		// quickAction act on whatever resource tab was last active (e.g.
-		// Rooms), not the bridge.
-		if d.sidebar.Selected() == sidebarBridge {
-			if msg.String() == "i" {
-				return openBridgeInfo(d.client, d.addr, d.snap)
-			}
-			return nil
-		}
+		return nil
 	}
 	return d.updateTop(msg)
 }

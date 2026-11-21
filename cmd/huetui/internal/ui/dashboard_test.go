@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -154,5 +155,35 @@ func TestSidebarLabelsFitOnOneLine(t *testing.T) {
 		if w := len([]rune("▸ " + i.icon() + " " + i.label())); w > inner {
 			t.Errorf("sidebar entry %q is %d wide, sidebar fits %d", i.label(), w, inner)
 		}
+	}
+}
+
+// TestDashboard_PushedPagesGetGlobalKeys guards against the dashboard
+// swallowing "r" (refresh) and "q" (quit) while a page is pushed: those
+// must reach the page, which may be a text field being typed into.
+func TestDashboard_PushedPagesGetGlobalKeys(t *testing.T) {
+	d := newDashboard(nil, "addr", snapshot{}, 110, 40)
+	p := newGroupCreatePage(nil, groupRoom, nil)
+	d.Update(pushMsg{page: p})
+	for _, r := range "Bedroom quiet" {
+		d.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	}
+	if got := p.nameInput.Value(); got != "Bedroom quiet" {
+		t.Errorf("typed name = %q, want \"Bedroom quiet\"", got)
+	}
+}
+
+// TestDashboard_BridgeInfoFromSidebarCloses: "i" on the Bridge row opens
+// bridge info while the sidebar has focus; esc must then close it rather
+// than going to the sidebar.
+func TestDashboard_BridgeInfoFromSidebarCloses(t *testing.T) {
+	d := newDashboard(nil, "addr", snapshot{}, 110, 40)
+	d.Update(pushMsg{page: &infoPage{title: "Bridge (info)"}})
+	if d.focus != focusSidebar || len(d.stack) != 2 {
+		t.Fatalf("setup: focus=%v stack=%d", d.focus, len(d.stack))
+	}
+	d.Update(d.Update(tea.KeyMsg{Type: tea.KeyEsc})())
+	if len(d.stack) != 1 {
+		t.Errorf("esc left %d pages on the stack, want 1", len(d.stack))
 	}
 }
