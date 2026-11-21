@@ -90,9 +90,12 @@ formats.
 [`cmd/huetui`](cmd/huetui) is a small [Bubble
 Tea](https://github.com/charmbracelet/bubbletea) app built on this
 library: it logs into a bridge the same way `huectl login` does
-(discovery + link-button registration, saved for next time), then shows
-every light with its on/off state and brightness and lets you toggle
-them without leaving the keyboard.
+(discovery + link-button registration, saved for next time), then opens
+a live dashboard (kept current by the bridge's eventstream) for rooms,
+zones, lights, scenes, devices, and sensors: toggle and adjust lights
+and groups, create/rename/recapture/delete scenes, create and delete
+rooms and zones, identify or delete devices, and enable or tune
+sensors, all without leaving the keyboard.
 
 ```sh
 go install github.com/karoloslykos/huesdk/cmd/huetui@latest
