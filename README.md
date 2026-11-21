@@ -91,11 +91,12 @@ formats.
 Tea](https://github.com/charmbracelet/bubbletea) app built on this
 library: it logs into a bridge the same way `huectl login` does
 (discovery + link-button registration, saved for next time), then opens
-a live dashboard (kept current by the bridge's eventstream) for rooms,
-zones, lights, scenes, devices, and sensors: toggle and adjust lights
-and groups, create/rename/recapture/delete scenes, create and delete
-rooms and zones, identify or delete devices, and enable or tune
-sensors, all without leaving the keyboard.
+a live dashboard (kept current by the bridge's eventstream) covering
+nearly every resource type huesdk supports: lights, rooms, zones, scenes,
+devices and their settings, sensors, smart scenes and automations,
+entertainment areas, Hue Secure motion areas, and the bridge's own
+system settings, with create, edit, and delete wherever the API allows
+it, all without leaving the keyboard.
 
 ```sh
 go install github.com/karoloslykos/huesdk/cmd/huetui@latest
