@@ -138,7 +138,7 @@ func (p *groupDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 
 func (p *groupDetailPage) View() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%-13s%s\n", "State:", onStateCell(p.on, p.toggling))
+	fmt.Fprintf(&b, "%-13s%s\n", "State:", onStateIndicator(p.on, p.toggling))
 	if p.dimming != nil {
 		fmt.Fprintf(&b, "%-13s%s\n", "Brightness:", brightnessMeter(p.dimming))
 	}

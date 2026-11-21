@@ -5,9 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -31,39 +29,36 @@ const (
 	rowPower lightRow = iota
 	rowBrightness
 	rowColorPresets
-	rowColorHex
+	rowHue
+	rowSaturation
 	rowTemperature
 )
 
 // lightDetailPage shows and edits everything one light supports: on/off,
-// brightness, and color (presets, hex, and/or temperature, whichever the
-// light reports via its Dimming/Color/ColorTemperature fields).
+// brightness, and color, whichever the light reports via its Dimming/
+// Color/ColorTemperature fields. Color has a quick path (preset
+// swatches) and an advanced one (hue and saturation bars), both stepped
+// with ←/→ and committed immediately like everything else here.
 type lightDetailPage struct {
 	client *huesdk.Client
 	light  huesdk.Light
 
 	focus int // index into visibleRows()
 
-	presetIdx  int
-	mirek      int
-	hexInput   textinput.Model
-	editingHex bool
+	presetIdx int
+	hue       float64 // 0-360
+	sat       float64 // 0-1
+	mirek     int
 
 	toggling bool
 	message  string
 }
 
 func newLightDetailPage(client *huesdk.Client, light huesdk.Light) *lightDetailPage {
-	ti := textinput.New()
-	ti.CharLimit = 7
-	ti.Prompt = "#"
-	ti.PromptStyle = lipgloss.NewStyle().Foreground(hueAmber)
-	ti.Cursor.Style = lipgloss.NewStyle().Foreground(huePink)
-
-	p := &lightDetailPage{client: client, light: light, hexInput: ti}
+	p := &lightDetailPage{client: client, light: light, sat: 1}
 
 	if light.Color != nil {
-		p.hexInput.SetValue(strings.TrimPrefix(xyToHex(light.Color.XY), "#"))
+		p.hue, p.sat = xyToHueSat(light.Color.XY)
 	}
 	if light.ColorTemperature != nil && light.ColorTemperature.Mirek != nil {
 		p.mirek = clampMirek(*light.ColorTemperature.Mirek)
@@ -86,7 +81,7 @@ func (p *lightDetailPage) visibleRows() []lightRow {
 		rows = append(rows, rowBrightness)
 	}
 	if p.light.Color != nil {
-		rows = append(rows, rowColorPresets, rowColorHex)
+		rows = append(rows, rowColorPresets, rowHue, rowSaturation)
 	}
 	if p.light.ColorTemperature != nil {
 		rows = append(rows, rowTemperature)
@@ -125,20 +120,6 @@ func (p *lightDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 }
 
 func (p *lightDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
-	if p.editingHex {
-		switch msg.String() {
-		case "esc":
-			p.editingHex = false
-			p.hexInput.Blur()
-			return p, nil
-		case "enter":
-			return p, p.submitHex()
-		}
-		var cmd tea.Cmd
-		p.hexInput, cmd = p.hexInput.Update(msg)
-		return p, cmd
-	}
-
 	rows := p.visibleRows()
 
 	switch msg.String() {
@@ -161,14 +142,6 @@ func (p *lightDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 		return p, nil
 	case "left", "right":
 		return p, p.adjust(rows[p.focus], msg.String() == "right")
-	case "enter":
-		if rows[p.focus] == rowColorHex {
-			p.editingHex = true
-			p.message = ""
-			p.hexInput.Focus()
-			return p, textinput.Blink
-		}
-		return p, nil
 	}
 	return p, nil
 }
@@ -214,10 +187,25 @@ func (p *lightDetailPage) adjust(row lightRow, increase bool) tea.Cmd {
 		if err != nil {
 			return nil
 		}
-		p.hexInput.SetValue(strings.TrimPrefix(colorPresets[p.presetIdx].Hex, "#"))
-		p.message = ""
-		update := huesdk.LightColorUpdate{XY: xy}
-		return updateLightCmd(p.client, p.light.ID, huesdk.LightUpdate{Color: &update})
+		// Keep the advanced rows in step with what the light now shows.
+		p.hue, p.sat = xyToHueSat(xy)
+		return p.sendColor(xy)
+
+	case rowHue:
+		step := hueStep
+		if !increase {
+			step = -hueStep
+		}
+		p.hue = wrapHue(p.hue + step)
+		return p.sendColor(hueSatToXY(p.hue, p.sat))
+
+	case rowSaturation:
+		step := saturationStep
+		if !increase {
+			step = -saturationStep
+		}
+		p.sat = max(0, min(p.sat+step, 1))
+		return p.sendColor(hueSatToXY(p.hue, p.sat))
 
 	case rowTemperature:
 		if increase {
@@ -232,15 +220,7 @@ func (p *lightDetailPage) adjust(row lightRow, increase bool) tea.Cmd {
 	return nil
 }
 
-func (p *lightDetailPage) submitHex() tea.Cmd {
-	hex := "#" + strings.TrimPrefix(p.hexInput.Value(), "#")
-	xy, err := hexToXY(hex)
-	p.editingHex = false
-	p.hexInput.Blur()
-	if err != nil {
-		p.message = errorStyle.Render(err.Error())
-		return nil
-	}
+func (p *lightDetailPage) sendColor(xy huesdk.XY) tea.Cmd {
 	p.message = ""
 	update := huesdk.LightColorUpdate{XY: xy}
 	return updateLightCmd(p.client, p.light.ID, huesdk.LightUpdate{Color: &update})
@@ -252,22 +232,20 @@ func (p *lightDetailPage) View() string {
 
 	for i, row := range rows {
 		marker := "  "
-		if i == p.focus && !p.editingHex {
+		if i == p.focus {
 			marker = "▸ "
 		}
 		switch row {
 		case rowPower:
-			fmt.Fprintf(&b, "%s%-13s%s\n", marker, "Power:", onStateCell(&p.light.On, p.toggling))
+			fmt.Fprintf(&b, "%s%-13s%s\n", marker, "Power:", onStateIndicator(&p.light.On, p.toggling))
 		case rowBrightness:
 			fmt.Fprintf(&b, "%s%-13s%s\n", marker, "Brightness:", brightnessMeter(p.light.Dimming))
 		case rowColorPresets:
 			fmt.Fprintf(&b, "%s%-13s%s\n", marker, "Color:", renderSwatches(p.presetIdx))
-		case rowColorHex:
-			hexMarker := marker
-			if p.editingHex {
-				hexMarker = "▸ "
-			}
-			fmt.Fprintf(&b, "%s%-13s%s\n", hexMarker, "Hex:", p.hexInput.View())
+		case rowHue:
+			fmt.Fprintf(&b, "%s%-13s%s  %s\n", marker, "Hue:", renderHueBar(p.hue), colorSwatch(hueSatHex(p.hue, p.sat)))
+		case rowSaturation:
+			fmt.Fprintf(&b, "%s%-13s%s\n", marker, "Saturation:", renderSaturationBar(p.hue, p.sat))
 		case rowTemperature:
 			fmt.Fprintf(&b, "%s%-13s%s\n", marker, "Temperature:", renderTemperatureBar(p.mirek))
 		}
@@ -277,10 +255,7 @@ func (p *lightDetailPage) View() string {
 		fmt.Fprintf(&b, "\n%s\n", p.message)
 	}
 
-	help := "↑/↓ move · ←/→ adjust · space toggle power · enter edit hex · esc back"
-	if p.editingHex {
-		help = "enter apply · esc cancel"
-	}
+	help := "↑/↓ move · ←/→ adjust · space toggle power · esc back"
 	b.WriteString("\n" + helpStyle.Render(help))
 	return b.String()
 }

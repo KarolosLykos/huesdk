@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/charmbracelet/bubbles/progress"
 	"github.com/charmbracelet/lipgloss"
@@ -80,6 +81,42 @@ func sensitivityBar(level, maxLevel int) string {
 	)
 	bar.EmptyColor = adaptiveHex(hueMuted)
 	return fmt.Sprintf("%s %d/%d", bar.ViewAs(float64(level)/float64(maxLevel)), level, maxLevel)
+}
+
+// renderHueBar draws the color wheel unrolled into a strip, each cell
+// colored with the hue it stands for, with the cell nearest the current
+// hue drawn as a marker. A two-color progress gradient can't span the
+// whole spectrum, so this one bar is drawn cell by cell instead.
+func renderHueBar(hue float64) string {
+	const width = 20
+	pos := int(wrapHue(hue) / 360 * width)
+	var b strings.Builder
+	for i := range width {
+		c := lipgloss.Color(hueSatHex(float64(i)/width*360, 1))
+		if i == pos {
+			b.WriteString(lipgloss.NewStyle().Background(c).Foreground(hueOnBg).Bold(true).Render("│"))
+			continue
+		}
+		b.WriteString(lipgloss.NewStyle().Foreground(c).Render("█"))
+	}
+	return fmt.Sprintf("%s %3.0f°", b.String(), wrapHue(hue))
+}
+
+// renderSaturationBar fills to sat, blending from a washed-out to a
+// fully saturated version of the current hue.
+func renderSaturationBar(hue, sat float64) string {
+	bar := progress.New(
+		progress.WithWidth(detailBarWidth),
+		progress.WithGradient(hueSatHex(hue, 0.1), hueSatHex(hue, 1)),
+		progress.WithColorProfile(lipgloss.ColorProfile()),
+	)
+	bar.EmptyColor = adaptiveHex(hueMuted)
+	return bar.ViewAs(sat)
+}
+
+// colorSwatch is a two-cell block of the given color.
+func colorSwatch(hex string) string {
+	return lipgloss.NewStyle().Background(lipgloss.Color(hex)).Render("  ")
 }
 
 // adaptiveHex picks the light- or dark-background variant of c, for

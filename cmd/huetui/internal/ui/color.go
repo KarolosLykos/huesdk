@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -50,14 +51,6 @@ func hexToXY(hex string) (huesdk.XY, error) {
 	return huesdk.XY{X: x, Y: y}, nil
 }
 
-// xyToHex converts huesdk's CIE xy chromaticity back to a "#rrggbb"
-// string for display (e.g. a swatch showing a light's current color).
-// Luminance is fixed since huesdk.XY doesn't carry brightness -- that's
-// Dimming's job, tracked separately.
-func xyToHex(xy huesdk.XY) string {
-	return colorful.Xyy(xy.X, xy.Y, 0.5).Clamped().Hex()
-}
-
 // mirekToKelvin converts a mirek value to the Kelvin value shown to the
 // user (mirek = 1,000,000 / kelvin).
 func mirekToKelvin(mirek int) int {
@@ -87,4 +80,51 @@ func renderSwatches(selected int) string {
 	}
 	row.WriteString("  " + colorPresets[selected].Name)
 	return row.String()
+}
+
+// Hue/saturation steps for the light detail page's advanced color rows.
+const (
+	hueStep        = 10.0 // degrees
+	saturationStep = 0.05
+)
+
+// xyToHueSat converts a light's xy chromaticity to the hue (0-360) and
+// saturation (0-1) the advanced color rows edit. xy carries no
+// brightness (that's Dimming's job), so the color is scaled in linear
+// RGB until its brightest channel is exactly 1 -- picking a fixed
+// luminance instead (and clamping) pushes saturated colors out of gamut
+// and washes their saturation out.
+func xyToHueSat(xy huesdk.XY) (hue, sat float64) {
+	if xy.Y <= 0 {
+		return 0, 0
+	}
+	r, g, b := colorful.XyzToLinearRgb(xy.X/xy.Y, 1, (1-xy.X-xy.Y)/xy.Y)
+	r, g, b = max(r, 0), max(g, 0), max(b, 0) // outside sRGB: nearest edge
+	peak := max(r, g, b)
+	if peak <= 0 {
+		return 0, 0
+	}
+	h, s, _ := colorful.LinearRgb(r/peak, g/peak, b/peak).Hsv()
+	return h, s
+}
+
+// hueSatToXY is xyToHueSat's inverse, at full value: scaling a color's
+// value doesn't move its chromaticity, so the choice of value here only
+// affects precision, and full value gives the most.
+func hueSatToXY(hue, sat float64) huesdk.XY {
+	x, y, _ := colorful.Hsv(hue, sat, 1).Xyy()
+	return huesdk.XY{X: x, Y: y}
+}
+
+func hueSatHex(hue, sat float64) string {
+	return colorful.Hsv(hue, sat, 1).Hex()
+}
+
+// wrapHue keeps a hue in [0, 360).
+func wrapHue(h float64) float64 {
+	h = math.Mod(h, 360)
+	if h < 0 {
+		h += 360
+	}
+	return h
 }

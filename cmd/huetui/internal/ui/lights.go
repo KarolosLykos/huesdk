@@ -174,6 +174,13 @@ func (t lightsTable) SelectedLight(lights []huesdk.Light) (huesdk.Light, bool) {
 
 // -- shared cell rendering (Light and GroupedLight both use huesdk.OnState/Dimming) --
 
+// onStateCell is the plain-text on/off token used in table cells. It is
+// deliberately not colored: bubbles/table truncates each cell with
+// runewidth.Truncate, which counts an escape sequence's bytes as
+// visible width, so even a short styled token like "● on" overflows the
+// 10-wide State column and gets cut mid-sequence (verified directly: it
+// rendered as "\x1b[38;2;245…"). Pages that render outside a table use
+// onStateIndicator instead.
 func onStateCell(on *huesdk.OnState, toggling bool) string {
 	if toggling {
 		return "… toggling"
@@ -185,4 +192,14 @@ func onStateCell(on *huesdk.OnState, toggling bool) string {
 		return "● on"
 	}
 	return "○ off"
+}
+
+// onStateIndicator is onStateCell colored -- amber for on, muted for off
+// or in flight -- for detail pages, which aren't inside a table.
+func onStateIndicator(on *huesdk.OnState, toggling bool) string {
+	text := onStateCell(on, toggling)
+	if !toggling && on != nil && on.On {
+		return lipgloss.NewStyle().Foreground(hueAmber).Bold(true).Render(text)
+	}
+	return lipgloss.NewStyle().Foreground(hueMuted).Render(text)
 }
