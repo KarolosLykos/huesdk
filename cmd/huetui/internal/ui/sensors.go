@@ -387,11 +387,6 @@ func (p *motionDetailPage) View() string {
 	return b.String()
 }
 
-func sensitivityBar(level, maxLevel int) string {
-	filled := max(0, min(level, maxLevel))
-	return strings.Repeat("█", filled) + strings.Repeat("░", maxLevel-filled) + fmt.Sprintf(" %d/%d", level, maxLevel)
-}
-
 // openSensorInfo is the read-only view every sensor kind gets via "i"
 // (and via enter, for every kind but Motion).
 func openSensorInfo(r sensorRow) tea.Cmd {

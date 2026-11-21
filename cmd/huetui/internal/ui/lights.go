@@ -2,8 +2,6 @@ package ui
 
 import (
 	"context"
-	"fmt"
-	"strings"
 
 	"github.com/charmbracelet/bubbles/table"
 	tea "github.com/charmbracelet/bubbletea"
@@ -187,18 +185,4 @@ func onStateCell(on *huesdk.OnState, toggling bool) string {
 		return "● on"
 	}
 	return "○ off"
-}
-
-// dimmingBar renders a brightness level as a small bar in plain text (no
-// per-cell color -- ANSI codes inside a bubbles/table cell get mis-measured
-// by its width-based truncation), or "--" for lights/groups that don't
-// support dimming.
-func dimmingBar(d *huesdk.Dimming) string {
-	if d == nil {
-		return "--"
-	}
-	const width = 10
-	filled := max(0, min(int(d.Brightness/100*float64(width)), width))
-	bar := strings.Repeat("█", filled) + strings.Repeat("░", width-filled)
-	return fmt.Sprintf("%s %3.0f%%", bar, d.Brightness)
 }

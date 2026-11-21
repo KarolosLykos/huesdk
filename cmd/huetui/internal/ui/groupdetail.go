@@ -140,7 +140,7 @@ func (p *groupDetailPage) View() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%-13s%s\n", "State:", onStateCell(p.on, p.toggling))
 	if p.dimming != nil {
-		fmt.Fprintf(&b, "%-13s%s\n", "Brightness:", dimmingBar(p.dimming))
+		fmt.Fprintf(&b, "%-13s%s\n", "Brightness:", brightnessMeter(p.dimming))
 	}
 	b.WriteString("\n")
 

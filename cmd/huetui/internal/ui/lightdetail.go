@@ -259,7 +259,7 @@ func (p *lightDetailPage) View() string {
 		case rowPower:
 			fmt.Fprintf(&b, "%s%-13s%s\n", marker, "Power:", onStateCell(&p.light.On, p.toggling))
 		case rowBrightness:
-			fmt.Fprintf(&b, "%s%-13s%s\n", marker, "Brightness:", dimmingBar(p.light.Dimming))
+			fmt.Fprintf(&b, "%s%-13s%s\n", marker, "Brightness:", brightnessMeter(p.light.Dimming))
 		case rowColorPresets:
 			fmt.Fprintf(&b, "%s%-13s%s\n", marker, "Color:", renderSwatches(p.presetIdx))
 		case rowColorHex:

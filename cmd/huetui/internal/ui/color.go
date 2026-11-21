@@ -88,13 +88,3 @@ func renderSwatches(selected int) string {
 	row.WriteString("  " + colorPresets[selected].Name)
 	return row.String()
 }
-
-// renderTemperatureBar renders a light's mirek value as a cool<->warm
-// position bar plus its Kelvin equivalent.
-func renderTemperatureBar(mirek int) string {
-	const width = 20
-	pos := int(float64(mirek-mirekCool) / float64(mirekWarm-mirekCool) * float64(width))
-	pos = max(0, min(pos, width))
-	bar := strings.Repeat("░", pos) + "●" + strings.Repeat("░", width-pos)
-	return fmt.Sprintf("cool %s warm  (%dK)", bar, mirekToKelvin(mirek))
-}
