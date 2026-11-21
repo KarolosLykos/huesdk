@@ -40,3 +40,19 @@ func pushWith(p page, then tea.Cmd) tea.Cmd {
 type popMsg struct{}
 
 func pop() tea.Msg { return popMsg{} }
+
+// pageChromeRows is how many of a page's WindowSizeMsg height rows it
+// can't use: the main pane's frame (6) plus mainContent's title and the
+// blank line under it (2).
+const pageChromeRows = 8
+
+// scrollWindow picks which of n list rows to show in budget lines,
+// keeping focus visible (and roughly centered). A budget of 0 -- a page
+// that hasn't been told its size -- shows everything.
+func scrollWindow(n, focus, budget int) (start, end int) {
+	if budget <= 0 || n <= budget {
+		return 0, n
+	}
+	start = max(0, min(focus-budget/2, n-budget))
+	return start, start + budget
+}

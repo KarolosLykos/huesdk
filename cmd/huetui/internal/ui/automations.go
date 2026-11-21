@@ -393,6 +393,11 @@ func (p *automationDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 			}
 			p.busy, p.message = true, ""
 			return p, toggleAutomationCmd(p.client, p.row.kind, p.row.id, !p.row.on)
+		case "e":
+			if p.row.kind == automationSmartScene {
+				return p, openScheduleEditor(p.client, p.snap, p.row.id)
+			}
+			return p, nil
 		case "r":
 			p.renaming = true
 			p.message = ""
@@ -448,9 +453,8 @@ func (p *automationDetailPage) View() string {
 }
 
 func (p *automationDetailPage) helpLine() string {
-	toggle := "space enable/disable"
 	if p.row.kind == automationSmartScene {
-		toggle = "space start/stop"
+		return "space start/stop · e edit schedule · r rename · esc back"
 	}
-	return toggle + " · r rename · esc back"
+	return "space enable/disable · r rename · esc back"
 }

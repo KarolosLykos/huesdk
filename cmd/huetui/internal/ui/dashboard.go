@@ -103,7 +103,6 @@ func (d *dashboard) Resize(width, height int) {
 		return
 	}
 
-	mainWidth := width - sidebarOuterWidth
 	// -2: mainContent() prepends its own section-title line + a blank
 	// line above whatever the top page renders, on top of frame()'s own
 	// header -- the page's internal height budget needs to shrink to
@@ -121,9 +120,17 @@ func (d *dashboard) Resize(width, height int) {
 	d.sidebar.Resize(sidebarOuterWidth)
 	d.log.Resize(width, logOuterHeight)
 
-	resize := tea.WindowSizeMsg{Width: mainWidth, Height: mainHeight}
 	for _, p := range d.stack {
-		_, _ = p.Update(resize)
+		_, _ = p.Update(d.pageSize())
+	}
+}
+
+// pageSize is the size every page on the stack is told it has: the main
+// pane's, less mainContent's own title lines (see Resize).
+func (d *dashboard) pageSize() tea.WindowSizeMsg {
+	return tea.WindowSizeMsg{
+		Width:  d.width - sidebarOuterWidth,
+		Height: d.height - headerOuterHeight - logOuterHeight - 2,
 	}
 }
 
@@ -194,6 +201,15 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 		d.logSceneCreated(msg)
 		return d.refreshAfterCreate(msg.err, d.updateTop(msg))
 
+	case smartSceneSavedMsg:
+		d.logSmartSceneSaved(msg)
+		if msg.id == "" {
+			return d.refreshAfterCreate(msg.err, d.updateTop(msg))
+		}
+		applySmartSceneSaved(&d.snap, msg)
+		d.resyncStack()
+		return d.updateTop(msg)
+
 	case automationUpdatedMsg:
 		d.logAutomationUpdated(msg)
 		applyAutomationUpdate(&d.snap, msg)
@@ -223,6 +239,9 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 		return d.updateTop(msg)
 
 	case pushMsg:
+		// A new page only hears about the window size on the next
+		// resize, so tell it now -- pages that scroll need it.
+		_, _ = msg.page.Update(d.pageSize())
 		d.stack = append(d.stack, msg.page)
 		return msg.then
 
@@ -407,6 +426,17 @@ func (d *dashboard) logSceneCreated(msg sceneCreatedMsg) {
 		return
 	}
 	d.log.appendf("you", "created scene %s", msg.name)
+}
+
+func (d *dashboard) logSmartSceneSaved(msg smartSceneSavedMsg) {
+	switch {
+	case msg.err != nil:
+		d.log.appendf("you", "save smart scene %s failed: %s", msg.name, msg.err)
+	case msg.id == "":
+		d.log.appendf("you", "created smart scene %s", msg.name)
+	default:
+		d.log.appendf("you", "updated the schedule of smart scene %s", msg.name)
+	}
 }
 
 func (d *dashboard) logAutomationUpdated(msg automationUpdatedMsg) {
