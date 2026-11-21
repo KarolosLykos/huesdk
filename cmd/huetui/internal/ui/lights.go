@@ -38,6 +38,9 @@ const (
 	colBrightnessWidth = 18 // a 10-cell bar plus " 100%"
 	colModelWidth      = 22
 	colSoftwareWidth   = 17
+	colSensorTypeWidth = 13
+	colReadingWidth    = 17
+	colEnabledWidth    = 9
 	minNameWidth       = 12
 	cellPaddingPerCol  = 2 // table.Styles.Cell has Padding(0, 1)
 	frameOverhead      = 6 // frame()'s border(2) + horizontal padding(4)

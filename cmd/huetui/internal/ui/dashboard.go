@@ -136,9 +136,7 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 	case eventMsg:
 		d.log.appendAll(logEntriesForEvent(d.snap, msg.event))
 		d.applyEvent(msg.event)
-		for _, p := range d.stack {
-			_, _ = p.Update(snapshotLoadedMsg{snap: d.snap})
-		}
+		d.resyncStack()
 		return waitForBridgeEvent(d.events, d.errs)
 
 	case eventStreamErrMsg:
@@ -182,6 +180,12 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 		d.logRoomCreated(msg)
 		return d.updateTop(msg)
 
+	case sensorUpdatedMsg:
+		d.logSensorUpdated(msg)
+		applySensorUpdate(&d.snap, msg)
+		d.resyncStack()
+		return d.updateTop(msg)
+
 	case pushMsg:
 		d.stack = append(d.stack, msg.page)
 		return msg.then
@@ -197,6 +201,14 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 	}
 
 	return d.updateTop(msg)
+}
+
+// resyncStack hands every page on the stack the dashboard's current
+// d.snap, after something (an event, a local mutation) changed it.
+func (d *dashboard) resyncStack() {
+	for _, p := range d.stack {
+		_, _ = p.Update(snapshotLoadedMsg{snap: d.snap})
+	}
 }
 
 func (d *dashboard) updateTop(msg tea.Msg) tea.Cmd {
@@ -329,6 +341,31 @@ func (d *dashboard) logRoomCreated(msg roomCreatedMsg) {
 		return
 	}
 	d.log.appendf("you", "created a new room")
+}
+
+func (d *dashboard) logSensorUpdated(msg sensorUpdatedMsg) {
+	name := d.sensorName(msg.id)
+	if msg.err != nil {
+		d.log.appendf("you", "update %s failed: %s", name, msg.err)
+		return
+	}
+	switch {
+	case msg.enabled != nil && *msg.enabled:
+		d.log.appendf("you", "enabled %s", name)
+	case msg.enabled != nil:
+		d.log.appendf("you", "disabled %s", name)
+	case msg.sensitivity != nil:
+		d.log.appendf("you", "set %s sensitivity to %d", name, *msg.sensitivity)
+	}
+}
+
+func (d *dashboard) sensorName(id string) string {
+	for _, r := range buildSensorRows(d.snap) {
+		if r.id == id {
+			return r.name + " (" + strings.ToLower(r.kind.label()) + ")"
+		}
+	}
+	return id
 }
 
 func (d *dashboard) lightName(id string) string {
@@ -467,13 +504,14 @@ func (d *dashboard) bridgeOverview() string {
 	}
 
 	return fmt.Sprintf(
-		"%s\n\n%s\n%s\n%s\n%s\n%-10s%d\n\n%s",
+		"%s\n\n%s\n%s\n%s\n%s\n%-10s%d\n%-10s%d\n\n%s",
 		titleStyle.Render("Bridge"),
 		row("Rooms", len(d.snap.rooms), roomsOn, "on"),
 		row("Zones", len(d.snap.zones), zonesOn, "on"),
 		row("Lights", len(d.snap.lights), lightsOn, "on"),
 		row("Scenes", len(d.snap.scenes), scenesActive, "active"),
 		"Devices", len(d.snap.devices),
+		"Sensors", len(buildSensorRows(d.snap)),
 		helpStyle.Render("i  bridge info"),
 	)
 }
@@ -552,6 +590,8 @@ func (d *dashboard) applyEvent(ev huesdk.Event) {
 					break
 				}
 			}
+		default:
+			mergeSensorEvent(&d.snap, res)
 		}
 	}
 }

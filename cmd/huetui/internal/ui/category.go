@@ -61,6 +61,7 @@ const (
 	tabLights
 	tabScenes
 	tabDevices
+	tabSensors
 	tabCount
 )
 
@@ -76,6 +77,8 @@ func (k tabKind) label() string {
 		return "Scenes"
 	case tabDevices:
 		return "Devices"
+	case tabSensors:
+		return "Sensors"
 	default:
 		return ""
 	}
@@ -98,6 +101,7 @@ type categoryPage struct {
 	unassigned    []huesdk.Light
 	roomNameByID  map[string]string
 	zoneNameByID  map[string]string
+	sensorRows    []sensorRow
 
 	active         tabKind
 	rooms          simpleTable
@@ -105,6 +109,7 @@ type categoryPage struct {
 	lights         lightsTable
 	scenes         simpleTable
 	devices        simpleTable
+	sensors        simpleTable
 	togglingLights map[string]bool
 
 	width, height int
@@ -133,6 +138,11 @@ func newCategoryPage(client *huesdk.Client, snap snapshot, width, height int) *c
 			table.Column{Title: "Model", Width: colModelWidth},
 			table.Column{Title: "Room", Width: colRoomWidth},
 			table.Column{Title: "Software", Width: colSoftwareWidth},
+		),
+		sensors: newSimpleTable("Name",
+			table.Column{Title: "Type", Width: colSensorTypeWidth},
+			table.Column{Title: "Reading", Width: colReadingWidth},
+			table.Column{Title: "Enabled", Width: colEnabledWidth},
 		),
 		togglingLights: map[string]bool{},
 	}
@@ -165,6 +175,8 @@ func (p *categoryPage) setSnapshot(snap snapshot) {
 	p.lights.SetLights(snap.lights, p.roomNamesFor(snap.lights), p.togglingLights)
 	p.rebuildScenesTable()
 	p.rebuildDevicesTable()
+	p.sensorRows = buildSensorRows(snap)
+	p.sensors.SetRows(sensorTableRows(p.sensorRows))
 }
 
 func (p *categoryPage) roomNamesFor(lights []huesdk.Light) []string {
@@ -267,6 +279,7 @@ func (p *categoryPage) Resize(width, height int) {
 	p.lights.Resize(width, height)
 	p.scenes.Resize(width, height)
 	p.devices.Resize(width, height)
+	p.sensors.Resize(width, height)
 }
 
 func (p *categoryPage) Update(msg tea.Msg) (page, tea.Cmd) {
@@ -289,6 +302,15 @@ func (p *categoryPage) Update(msg tea.Msg) (page, tea.Cmd) {
 
 	case groupToggledMsg:
 		return p, p.handleGroupToggled(msg)
+
+	case sensorUpdatedMsg:
+		// The data change itself arrives via the snapshotLoadedMsg the
+		// dashboard forwards right before this (see applySensorUpdate);
+		// only a failure needs anything shown here.
+		if msg.err != nil {
+			p.message = errorStyle.Render("update failed: " + msg.err.Error())
+		}
+		return p, nil
 
 	case sceneRecalledMsg:
 		if msg.err != nil {
@@ -375,6 +397,17 @@ func (p *categoryPage) openDetail() tea.Cmd {
 		if i := p.scenes.Cursor(); i >= 0 && i < len(p.snap.scenes) {
 			return push(newSceneDetailPage(p.client, p.snap.scenes[i], p.snap.lights))
 		}
+	case tabSensors:
+		if r, ok := p.selectedSensor(); ok {
+			if r.kind == sensorMotion {
+				for _, m := range p.snap.motions {
+					if m.ID == r.id {
+						return push(newMotionDetailPage(p.client, m, r.name))
+					}
+				}
+			}
+			return openSensorInfo(r)
+		}
 	}
 	return nil
 }
@@ -403,6 +436,10 @@ func (p *categoryPage) openInfo() tea.Cmd {
 		if i := p.devices.Cursor(); i >= 0 && i < len(p.snap.devices) {
 			return openDeviceInfo(p.client, p.snap.devices[i])
 		}
+	case tabSensors:
+		if r, ok := p.selectedSensor(); ok {
+			return openSensorInfo(r)
+		}
 	}
 	return nil
 }
@@ -425,8 +462,21 @@ func (p *categoryPage) quickAction() tea.Cmd {
 		if i := p.scenes.Cursor(); i >= 0 && i < len(p.snap.scenes) {
 			return recallSceneCmd(p.client, p.snap.scenes[i].ID)
 		}
+	case tabSensors:
+		if r, ok := p.selectedSensor(); ok && r.kind.toggleable() {
+			p.message = ""
+			return setSensorEnabledCmd(p.client, r.kind, r.id, !r.enabled)
+		}
 	}
 	return nil
+}
+
+func (p *categoryPage) selectedSensor() (sensorRow, bool) {
+	i := p.sensors.Cursor()
+	if i < 0 || i >= len(p.sensorRows) {
+		return sensorRow{}, false
+	}
+	return p.sensorRows[i], true
 }
 
 func (p *categoryPage) toggleLight(light huesdk.Light) tea.Cmd {
@@ -461,6 +511,8 @@ func (p *categoryPage) delegateToActiveTable(msg tea.Msg) tea.Cmd {
 		p.scenes, cmd = p.scenes.Update(msg)
 	case tabDevices:
 		p.devices, cmd = p.devices.Update(msg)
+	case tabSensors:
+		p.sensors, cmd = p.sensors.Update(msg)
 	}
 	return cmd
 }
@@ -479,6 +531,8 @@ func (p *categoryPage) View() string {
 		b.WriteString(p.scenes.View())
 	case tabDevices:
 		b.WriteString(p.devices.View())
+	case tabSensors:
+		b.WriteString(p.sensors.View())
 	}
 
 	if p.message != "" {
@@ -490,8 +544,11 @@ func (p *categoryPage) View() string {
 }
 
 func (p *categoryPage) helpLine() string {
-	if p.active == tabDevices {
+	switch p.active {
+	case tabDevices:
 		return "↑/↓ select · i info"
+	case tabSensors:
+		return "↑/↓ select · enter detail · i info · space enable/disable"
 	}
 	var b strings.Builder
 	b.WriteString("↑/↓ select · enter detail · i info · space ")

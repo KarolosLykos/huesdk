@@ -17,6 +17,13 @@ type snapshot struct {
 	scenes        []huesdk.Scene
 	groupedLights []huesdk.GroupedLight
 	devices       []huesdk.Device
+
+	motions      []huesdk.Motion
+	temperatures []huesdk.Temperature
+	lightLevels  []huesdk.LightLevel
+	contacts     []huesdk.Contact
+	buttons      []huesdk.Button
+	tampers      []huesdk.Tamper
 }
 
 type snapshotLoadedMsg struct{ snap snapshot }
@@ -55,6 +62,30 @@ func fetchSnapshotCmd(client *huesdk.Client) tea.Cmd {
 		if err != nil {
 			return snapshotErrMsg{err: err}
 		}
+		motions, err := client.GetMotionSensors(ctx)
+		if err != nil {
+			return snapshotErrMsg{err: err}
+		}
+		temperatures, err := client.GetTemperatureSensors(ctx)
+		if err != nil {
+			return snapshotErrMsg{err: err}
+		}
+		lightLevels, err := client.GetLightLevelSensors(ctx)
+		if err != nil {
+			return snapshotErrMsg{err: err}
+		}
+		contacts, err := client.GetContactSensors(ctx)
+		if err != nil {
+			return snapshotErrMsg{err: err}
+		}
+		buttons, err := client.GetButtons(ctx)
+		if err != nil {
+			return snapshotErrMsg{err: err}
+		}
+		tampers, err := client.GetTampers(ctx)
+		if err != nil {
+			return snapshotErrMsg{err: err}
+		}
 
 		return snapshotLoadedMsg{snap: snapshot{
 			lights:        lights,
@@ -63,6 +94,12 @@ func fetchSnapshotCmd(client *huesdk.Client) tea.Cmd {
 			scenes:        scenes,
 			groupedLights: groupedLights,
 			devices:       devices,
+			motions:       motions,
+			temperatures:  temperatures,
+			lightLevels:   lightLevels,
+			contacts:      contacts,
+			buttons:       buttons,
+			tampers:       tampers,
 		}}
 	}
 }
