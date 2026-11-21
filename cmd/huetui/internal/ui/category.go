@@ -63,6 +63,7 @@ const (
 	tabDevices
 	tabSensors
 	tabAutomations
+	tabEntertainment
 	tabCount
 )
 
@@ -82,6 +83,8 @@ func (k tabKind) label() string {
 		return "Sensors"
 	case tabAutomations:
 		return "Automations"
+	case tabEntertainment:
+		return "Entertainment"
 	default:
 		return ""
 	}
@@ -115,6 +118,7 @@ type categoryPage struct {
 	devices        simpleTable
 	sensors        simpleTable
 	automations    simpleTable
+	entertainment  simpleTable
 	togglingLights map[string]bool
 
 	width, height int
@@ -154,6 +158,11 @@ func newCategoryPage(client *huesdk.Client, snap snapshot, width, height int) *c
 			table.Column{Title: "Runs", Width: colRoomWidth},
 			table.Column{Title: "State", Width: colAutoStateWidth},
 		),
+		entertainment: newSimpleTable("Name",
+			table.Column{Title: "Type", Width: 10},
+			table.Column{Title: "Status", Width: 10},
+			table.Column{Title: "Lights", Width: 8},
+		),
 		togglingLights: map[string]bool{},
 	}
 	p.setSnapshot(snap)
@@ -191,6 +200,22 @@ func (p *categoryPage) setSnapshot(snap snapshot) {
 	p.autoRows = buildAutomationRows(snap)
 	p.automations.SetRows(automationTableRows(p.autoRows))
 	p.resizeAutomations()
+	p.entertainment.SetRows(entertainmentTableRows(snap.entertainmentConfigs))
+	p.resizeWithNote(&p.entertainment, p.entertainmentNote())
+}
+
+func (p *categoryPage) entertainmentNote() string {
+	return unavailableNote(p.snap, "entertainment_configuration", "entertainment")
+}
+
+// resizeWithNote sizes t, one row shorter while note is showing under
+// it (see resizeSensors).
+func (p *categoryPage) resizeWithNote(t *simpleTable, note string) {
+	h := p.height
+	if note != "" {
+		h--
+	}
+	t.Resize(p.width, h)
 }
 
 func (p *categoryPage) automationsNote() string {
@@ -322,6 +347,7 @@ func (p *categoryPage) Resize(width, height int) {
 	p.devices.Resize(width, height)
 	p.resizeSensors()
 	p.resizeAutomations()
+	p.resizeWithNote(&p.entertainment, p.entertainmentNote())
 }
 
 func (p *categoryPage) Update(msg tea.Msg) (page, tea.Cmd) {
@@ -427,6 +453,8 @@ func (p *categoryPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 			return p, push(newGroupCreatePage(p.client, groupZone, p.snap.lights))
 		case tabScenes:
 			return p, push(newSceneCreatePage(p.client, sceneGroupChoices(p.snap, p.roomMembers, p.zoneMembers)))
+		case tabEntertainment:
+			return p, push(newEntertainmentCreatePage(p.client, renderers(p.snap)))
 		case tabAutomations:
 			return p, push(&choicePage{title: "Automations › New", choices: []choice{
 				{"Smart scene: a weekly schedule of scenes for a room or zone", push(newSmartSceneCreatePage(p.client, smartSceneGroups(p.snap)))},
@@ -476,6 +504,10 @@ func (p *categoryPage) openDetail() tea.Cmd {
 		if r, ok := p.selectedAutomation(); ok {
 			return push(newAutomationDetailPage(p.client, p.snap, r))
 		}
+	case tabEntertainment:
+		if c, ok := p.selectedEntertainment(); ok {
+			return push(newEntertainmentDetailPage(p.client, p.snap, c))
+		}
 	case tabSensors:
 		if r, ok := p.selectedSensor(); ok {
 			if r.adjustable() {
@@ -519,6 +551,10 @@ func (p *categoryPage) openInfo() tea.Cmd {
 		if r, ok := p.selectedAutomation(); ok {
 			return openAutomationInfo(p.snap, r)
 		}
+	case tabEntertainment:
+		if c, ok := p.selectedEntertainment(); ok {
+			return openEntertainmentInfo(p.snap, c)
+		}
 	}
 	return nil
 }
@@ -558,6 +594,14 @@ func (p *categoryPage) quickAction() tea.Cmd {
 		}
 	}
 	return nil
+}
+
+func (p *categoryPage) selectedEntertainment() (huesdk.EntertainmentConfiguration, bool) {
+	i := p.entertainment.Cursor()
+	if i < 0 || i >= len(p.snap.entertainmentConfigs) {
+		return huesdk.EntertainmentConfiguration{}, false
+	}
+	return p.snap.entertainmentConfigs[i], true
 }
 
 func (p *categoryPage) selectedAutomation() (automationRow, bool) {
@@ -611,6 +655,10 @@ func (p *categoryPage) confirmDeleteSelected() tea.Cmd {
 			}
 			return confirmDelete(p.client, kind, r.id, r.name)
 		}
+	case tabEntertainment:
+		if c, ok := p.selectedEntertainment(); ok {
+			return confirmDelete(p.client, kindEntertainment, c.ID, c.Metadata.Name)
+		}
 	}
 	return nil
 }
@@ -659,6 +707,8 @@ func (p *categoryPage) delegateToActiveTable(msg tea.Msg) tea.Cmd {
 		p.sensors, cmd = p.sensors.Update(msg)
 	case tabAutomations:
 		p.automations, cmd = p.automations.Update(msg)
+	case tabEntertainment:
+		p.entertainment, cmd = p.entertainment.Update(msg)
 	}
 	return cmd
 }
@@ -687,6 +737,11 @@ func (p *categoryPage) View() string {
 		if note := p.automationsNote(); note != "" {
 			b.WriteString("\n" + helpStyle.Render(note))
 		}
+	case tabEntertainment:
+		b.WriteString(p.entertainment.View())
+		if note := p.entertainmentNote(); note != "" {
+			b.WriteString("\n" + helpStyle.Render(note))
+		}
 	}
 
 	if p.message != "" {
@@ -705,6 +760,8 @@ func (p *categoryPage) helpLine() string {
 		return "↑/↓ select · enter detail · i info · space enable/disable"
 	case tabAutomations:
 		return "↑/↓ select · enter detail · i info · space on/off · n new · d delete"
+	case tabEntertainment:
+		return "↑/↓ select · enter detail · i info · n new area · d delete"
 	}
 	var b strings.Builder
 	b.WriteString("↑/↓ select · enter detail · i info · space ")

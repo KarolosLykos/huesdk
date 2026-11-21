@@ -21,6 +21,7 @@ const (
 	sidebarDevices
 	sidebarSensors
 	sidebarAutomations
+	sidebarEntertainment
 	sidebarCount
 )
 
@@ -42,6 +43,8 @@ func (i sidebarItem) label() string {
 		return "Sensors"
 	case sidebarAutomations:
 		return "Automations"
+	case sidebarEntertainment:
+		return "Entertainment"
 	default:
 		return ""
 	}

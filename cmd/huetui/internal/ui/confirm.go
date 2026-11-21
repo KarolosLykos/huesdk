@@ -55,8 +55,9 @@ const (
 	kindDevice resourceKind = "device"
 	// Automations: named after what the user sees, not the API's
 	// behavior_instance/smart_scene.
-	kindAutomation resourceKind = "automation"
-	kindSmartScene resourceKind = "smart scene"
+	kindAutomation    resourceKind = "automation"
+	kindSmartScene    resourceKind = "smart scene"
+	kindEntertainment resourceKind = "entertainment area"
 )
 
 type resourceDeletedMsg struct {
@@ -83,6 +84,8 @@ func deleteResourceCmd(client *huesdk.Client, kind resourceKind, id, name string
 			_, err = client.DeleteBehaviorInstance(ctx, id)
 		case kindSmartScene:
 			_, err = client.DeleteSmartScene(ctx, id)
+		case kindEntertainment:
+			_, err = client.DeleteEntertainmentConfiguration(ctx, id)
 		default:
 			err = fmt.Errorf("can't delete a %s", kind)
 		}
@@ -114,6 +117,8 @@ func removeDeleted(snap *snapshot, msg resourceDeletedMsg) {
 		snap.scenes = without(snap.scenes, func(s huesdk.Scene) bool { return s.ID == msg.id })
 	case kindAutomation:
 		snap.behaviorInstances = without(snap.behaviorInstances, func(b huesdk.BehaviorInstance) bool { return b.ID == msg.id })
+	case kindEntertainment:
+		snap.entertainmentConfigs = without(snap.entertainmentConfigs, func(c huesdk.EntertainmentConfiguration) bool { return c.ID == msg.id })
 	case kindSmartScene:
 		snap.smartScenes = without(snap.smartScenes, func(s huesdk.SmartScene) bool { return s.ID == msg.id })
 	case kindDevice:

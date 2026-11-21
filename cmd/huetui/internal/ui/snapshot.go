@@ -29,19 +29,21 @@ type snapshot struct {
 	// Extras: fetched by fetchExtras, which records a failure per type
 	// in unavailable rather than failing the whole snapshot -- see its
 	// doc comment.
-	cameraMotions      []huesdk.CameraMotion
-	groupedMotions     []huesdk.GroupedMotion
-	groupedLightLevels []huesdk.GroupedLightLevel
-	bellButtons        []huesdk.BellButton
-	relativeRotaries   []huesdk.RelativeRotary
-	speakers           []huesdk.Speaker
-	switchInputs       []huesdk.SwitchInputConfiguration
-	powerOutputs       []huesdk.PowerOutputConfiguration
-	zigbeeConns        []huesdk.ZigbeeConnectivity
-	behaviorInstances  []huesdk.BehaviorInstance
-	behaviorScripts    []huesdk.BehaviorScript
-	behaviorFormulas   []huesdk.BehaviorScriptFormula
-	smartScenes        []huesdk.SmartScene
+	cameraMotions        []huesdk.CameraMotion
+	groupedMotions       []huesdk.GroupedMotion
+	groupedLightLevels   []huesdk.GroupedLightLevel
+	bellButtons          []huesdk.BellButton
+	relativeRotaries     []huesdk.RelativeRotary
+	speakers             []huesdk.Speaker
+	switchInputs         []huesdk.SwitchInputConfiguration
+	powerOutputs         []huesdk.PowerOutputConfiguration
+	zigbeeConns          []huesdk.ZigbeeConnectivity
+	behaviorInstances    []huesdk.BehaviorInstance
+	behaviorScripts      []huesdk.BehaviorScript
+	behaviorFormulas     []huesdk.BehaviorScriptFormula
+	smartScenes          []huesdk.SmartScene
+	entertainmentConfigs []huesdk.EntertainmentConfiguration
+	entertainments       []huesdk.Entertainment
 
 	unavailable map[string]error // keyed by CLIP v2 resource type
 }
@@ -161,6 +163,11 @@ func fetchExtras(ctx context.Context, client *huesdk.Client, snap *snapshot) {
 		return
 	})
 	extra("smart_scene", func() (err error) { snap.smartScenes, err = client.GetSmartScenes(ctx); return })
+	extra("entertainment_configuration", func() (err error) {
+		snap.entertainmentConfigs, err = client.GetEntertainmentConfigurations(ctx)
+		return
+	})
+	extra("entertainment", func() (err error) { snap.entertainments, err = client.GetEntertainments(ctx); return })
 	extra("zigbee_connectivity", func() (err error) { snap.zigbeeConns, err = client.GetZigbeeConnectivities(ctx); return })
 }
 

@@ -201,6 +201,15 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 		d.logSceneCreated(msg)
 		return d.refreshAfterCreate(msg.err, d.updateTop(msg))
 
+	case entertainmentSavedMsg:
+		d.logEntertainmentSaved(msg)
+		if msg.id == "" {
+			return d.refreshAfterCreate(msg.err, d.updateTop(msg))
+		}
+		applyEntertainmentSaved(&d.snap, msg)
+		d.resyncStack()
+		return d.updateTop(msg)
+
 	case automationSavedMsg:
 		d.logAutomationSaved(msg)
 		if msg.id == "" {
@@ -438,6 +447,27 @@ func (d *dashboard) logSceneCreated(msg sceneCreatedMsg) {
 		return
 	}
 	d.log.appendf("you", "created scene %s", msg.name)
+}
+
+func (d *dashboard) logEntertainmentSaved(msg entertainmentSavedMsg) {
+	name := msg.name
+	for _, c := range d.snap.entertainmentConfigs {
+		if c.ID == msg.id && msg.id != "" {
+			name = c.Metadata.Name
+		}
+	}
+	switch {
+	case msg.err != nil:
+		d.log.appendf("you", "save entertainment area %s failed: %s", name, msg.err)
+	case msg.id == "":
+		d.log.appendf("you", "created entertainment area %s", name)
+	case msg.name != "":
+		d.log.appendf("you", "renamed entertainment area %s to %s", name, msg.name)
+	case msg.ctype != "":
+		d.log.appendf("you", "set entertainment area %s to %s", name, msg.ctype)
+	default:
+		d.log.appendf("you", "updated the lights in entertainment area %s", name)
+	}
 }
 
 func (d *dashboard) logAutomationSaved(msg automationSavedMsg) {
@@ -791,6 +821,8 @@ func (d *dashboard) applyEvent(ev huesdk.Event) {
 			}
 		case "behavior_instance", "smart_scene":
 			mergeAutomationEvent(&d.snap, res)
+		case "entertainment_configuration":
+			mergeEntertainmentEvent(&d.snap, res)
 		default:
 			mergeSensorEvent(&d.snap, res)
 		}
