@@ -111,7 +111,7 @@ An entertainment area is a set of lights placed in a room for Hue Sync
 and similar apps. New lights start spread evenly left to right; `enter`
 on a light opens its position (X left/right, Y front/back, Z down/up,
 `←`/`→` in steps of 0.1). Starting a stream is left to
-`huectl entertainment stream`, since a stream needs a client sending
+`huectl entertainment-configuration stream`, since a stream needs a client sending
 frames.
 
 ### What's left to `huectl`
@@ -136,7 +136,9 @@ lot. Please open an issue with the error text, or a note that it worked.
 
 Confirmed working on a real bridge:
 
-- [x] Scenes: create
+- [x] Rooms, zones, lights, and scenes
+- [x] Devices, with lights and a dimmer switch
+- [x] Automations
 - [x] Smart scenes: create with a clock start time, delete
 
 Not yet tested on real hardware:
