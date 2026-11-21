@@ -1,0 +1,122 @@
+package ui
+
+import (
+	"context"
+	"fmt"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/karoloslykos/huesdk"
+)
+
+// confirmPage is a single yes/no question pushed on top of whatever
+// asked it, used before anything destructive -- the key-press
+// equivalent of huectl's own "[y/N]" delete prompt. y pops back to the
+// asking page and then runs onConfirm; esc (or n) just pops.
+type confirmPage struct {
+	title     string
+	prompt    string
+	onConfirm tea.Cmd
+}
+
+func newConfirmPage(title, prompt string, onConfirm tea.Cmd) *confirmPage {
+	return &confirmPage{title: title, prompt: prompt, onConfirm: onConfirm}
+}
+
+func (p *confirmPage) Title() string { return p.title }
+
+func (p *confirmPage) Update(msg tea.Msg) (page, tea.Cmd) {
+	if key, ok := msg.(tea.KeyMsg); ok {
+		switch key.String() {
+		case "y", "Y":
+			// Pop first, so the result message lands on the page that
+			// asked, not on this one.
+			return p, tea.Sequence(pop, p.onConfirm)
+		case "esc", "n", "N":
+			return p, pop
+		}
+	}
+	return p, nil
+}
+
+func (p *confirmPage) View() string {
+	return p.prompt + "\n\n" + helpStyle.Render("y confirm · esc cancel")
+}
+
+// -- deletes --
+
+// resourceKind names a deletable resource type, as the API spells it
+// (used in log lines and confirm prompts).
+type resourceKind string
+
+const (
+	kindRoom   resourceKind = "room"
+	kindZone   resourceKind = "zone"
+	kindScene  resourceKind = "scene"
+	kindDevice resourceKind = "device"
+)
+
+type resourceDeletedMsg struct {
+	kind resourceKind
+	id   string
+	name string
+	err  error
+}
+
+func deleteResourceCmd(client *huesdk.Client, kind resourceKind, id, name string) tea.Cmd {
+	return func() tea.Msg {
+		ctx := context.Background()
+		var err error
+		switch kind {
+		case kindRoom:
+			_, err = client.DeleteRoom(ctx, id)
+		case kindZone:
+			_, err = client.DeleteZone(ctx, id)
+		case kindScene:
+			_, err = client.DeleteScene(ctx, id)
+		case kindDevice:
+			_, err = client.DeleteDevice(ctx, id)
+		default:
+			err = fmt.Errorf("can't delete a %s", kind)
+		}
+		return resourceDeletedMsg{kind: kind, id: id, name: name, err: err}
+	}
+}
+
+// confirmDelete pushes the "are you sure" step in front of a delete.
+func confirmDelete(client *huesdk.Client, kind resourceKind, id, name string) tea.Cmd {
+	return push(newConfirmPage(
+		"Delete "+string(kind),
+		fmt.Sprintf("Delete %s %q? This can't be undone.", kind, name),
+		deleteResourceCmd(client, kind, id, name),
+	))
+}
+
+// removeDeleted drops a successfully deleted resource from snap, so it
+// disappears right away instead of lingering until the next refresh.
+func removeDeleted(snap *snapshot, msg resourceDeletedMsg) {
+	if msg.err != nil {
+		return
+	}
+	switch msg.kind {
+	case kindRoom:
+		snap.rooms = without(snap.rooms, func(r huesdk.Room) bool { return r.ID == msg.id })
+	case kindZone:
+		snap.zones = without(snap.zones, func(z huesdk.Zone) bool { return z.ID == msg.id })
+	case kindScene:
+		snap.scenes = without(snap.scenes, func(s huesdk.Scene) bool { return s.ID == msg.id })
+	case kindDevice:
+		snap.devices = without(snap.devices, func(d huesdk.Device) bool { return d.ID == msg.id })
+	}
+}
+
+// without returns a new slice holding every item drop rejects. It never
+// reuses items' backing array, since pages may still hold the old slice.
+func without[T any](items []T, drop func(T) bool) []T {
+	out := make([]T, 0, len(items))
+	for _, it := range items {
+		if !drop(it) {
+			out = append(out, it)
+		}
+	}
+	return out
+}

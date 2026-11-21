@@ -180,6 +180,12 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 		d.logRoomCreated(msg)
 		return d.updateTop(msg)
 
+	case resourceDeletedMsg:
+		d.logResourceDeleted(msg)
+		removeDeleted(&d.snap, msg)
+		d.resyncStack()
+		return d.updateTop(msg)
+
 	case sensorUpdatedMsg:
 		d.logSensorUpdated(msg)
 		applySensorUpdate(&d.snap, msg)
@@ -341,6 +347,14 @@ func (d *dashboard) logRoomCreated(msg roomCreatedMsg) {
 		return
 	}
 	d.log.appendf("you", "created a new room")
+}
+
+func (d *dashboard) logResourceDeleted(msg resourceDeletedMsg) {
+	if msg.err != nil {
+		d.log.appendf("you", "delete %s %s failed: %s", msg.kind, msg.name, msg.err)
+		return
+	}
+	d.log.appendf("you", "deleted %s %s", msg.kind, msg.name)
 }
 
 func (d *dashboard) logSensorUpdated(msg sensorUpdatedMsg) {

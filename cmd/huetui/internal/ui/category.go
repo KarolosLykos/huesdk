@@ -303,6 +303,14 @@ func (p *categoryPage) Update(msg tea.Msg) (page, tea.Cmd) {
 	case groupToggledMsg:
 		return p, p.handleGroupToggled(msg)
 
+	case resourceDeletedMsg:
+		if msg.err != nil {
+			p.message = errorStyle.Render("delete failed: " + msg.err.Error())
+		} else {
+			p.message = okStyle.Render(fmt.Sprintf("deleted %s %s", msg.kind, msg.name))
+		}
+		return p, nil
+
 	case sensorUpdatedMsg:
 		// The data change itself arrives via the snapshotLoadedMsg the
 		// dashboard forwards right before this (see applySensorUpdate);
@@ -366,6 +374,8 @@ func (p *categoryPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 			return p, push(newRoomCreatePage(p.client, p.unassigned))
 		}
 		return p, nil
+	case "d":
+		return p, p.confirmDeleteSelected()
 	case "enter":
 		return p, p.openDetail()
 	case "i":
@@ -471,6 +481,27 @@ func (p *categoryPage) quickAction() tea.Cmd {
 	return nil
 }
 
+func (p *categoryPage) confirmDeleteSelected() tea.Cmd {
+	switch p.active {
+	case tabRooms:
+		if i := p.rooms.Cursor(); i >= 0 && i < len(p.snap.rooms) {
+			r := p.snap.rooms[i]
+			return confirmDelete(p.client, kindRoom, r.ID, r.Metadata.Name)
+		}
+	case tabZones:
+		if i := p.zones.Cursor(); i >= 0 && i < len(p.snap.zones) {
+			z := p.snap.zones[i]
+			return confirmDelete(p.client, kindZone, z.ID, z.Metadata.Name)
+		}
+	case tabScenes:
+		if i := p.scenes.Cursor(); i >= 0 && i < len(p.snap.scenes) {
+			s := p.snap.scenes[i]
+			return confirmDelete(p.client, kindScene, s.ID, s.Metadata.Name)
+		}
+	}
+	return nil
+}
+
 func (p *categoryPage) selectedSensor() (sensorRow, bool) {
 	i := p.sensors.Cursor()
 	if i < 0 || i >= len(p.sensorRows) {
@@ -559,6 +590,9 @@ func (p *categoryPage) helpLine() string {
 	}
 	if p.active == tabRooms {
 		b.WriteString(" · n new room")
+	}
+	if p.active != tabLights {
+		b.WriteString(" · d delete")
 	}
 	return b.String()
 }
