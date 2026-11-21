@@ -177,6 +177,22 @@ func (p *categoryPage) setSnapshot(snap snapshot) {
 	p.rebuildDevicesTable()
 	p.sensorRows = buildSensorRows(snap)
 	p.sensors.SetRows(sensorTableRows(p.sensorRows))
+	p.resizeSensors()
+}
+
+func (p *categoryPage) sensorsNote() string {
+	return unavailableNote(p.snap, "camera_motion", "grouped_motion", "grouped_light_level", "bell_button", "relative_rotary")
+}
+
+// resizeSensors gives the Sensors table one row less while the
+// "couldn't load" note is showing under it, so the note doesn't push the
+// help line out of the pane.
+func (p *categoryPage) resizeSensors() {
+	h := p.height
+	if p.sensorsNote() != "" {
+		h--
+	}
+	p.sensors.Resize(p.width, h)
 }
 
 func (p *categoryPage) roomNamesFor(lights []huesdk.Light) []string {
@@ -279,7 +295,7 @@ func (p *categoryPage) Resize(width, height int) {
 	p.lights.Resize(width, height)
 	p.scenes.Resize(width, height)
 	p.devices.Resize(width, height)
-	p.sensors.Resize(width, height)
+	p.resizeSensors()
 }
 
 func (p *categoryPage) Update(msg tea.Msg) (page, tea.Cmd) {
@@ -423,12 +439,8 @@ func (p *categoryPage) openDetail() tea.Cmd {
 		}
 	case tabSensors:
 		if r, ok := p.selectedSensor(); ok {
-			if r.kind == sensorMotion {
-				for _, m := range p.snap.motions {
-					if m.ID == r.id {
-						return push(newMotionDetailPage(p.client, m, r.name))
-					}
-				}
+			if r.adjustable() {
+				return push(newSensorDetailPage(p.client, r))
 			}
 			return openSensorInfo(r)
 		}
@@ -601,6 +613,9 @@ func (p *categoryPage) View() string {
 		b.WriteString(p.devices.View())
 	case tabSensors:
 		b.WriteString(p.sensors.View())
+		if note := p.sensorsNote(); note != "" {
+			b.WriteString("\n" + helpStyle.Render(note))
+		}
 	}
 
 	if p.message != "" {

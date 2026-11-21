@@ -111,3 +111,16 @@ func TestMergeLightEvent_GivesChangedFieldsFreshPointers(t *testing.T) {
 		t.Errorf("l.Dimming.Brightness = %v, want 90", l.Dimming.Brightness)
 	}
 }
+
+// TestSidebarFitsAtMinimumHeight guards minDashboardHeight against the
+// sidebar outgrowing it: every entry must still be visible at the
+// smallest size the dashboard agrees to draw at.
+func TestSidebarFitsAtMinimumHeight(t *testing.T) {
+	d := newDashboard(nil, "addr", snapshot{}, minDashboardWidth, minDashboardHeight)
+	out := d.View()
+	for i := sidebarItem(0); i < sidebarCount; i++ {
+		if !strings.Contains(out, i.label()) {
+			t.Errorf("sidebar entry %q not visible at %dx%d", i.label(), minDashboardWidth, minDashboardHeight)
+		}
+	}
+}

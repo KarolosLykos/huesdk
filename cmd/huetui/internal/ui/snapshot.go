@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/karoloslykos/huesdk"
@@ -24,6 +25,17 @@ type snapshot struct {
 	contacts     []huesdk.Contact
 	buttons      []huesdk.Button
 	tampers      []huesdk.Tamper
+
+	// Extras: fetched by fetchExtras, which records a failure per type
+	// in unavailable rather than failing the whole snapshot -- see its
+	// doc comment.
+	cameraMotions      []huesdk.CameraMotion
+	groupedMotions     []huesdk.GroupedMotion
+	groupedLightLevels []huesdk.GroupedLightLevel
+	bellButtons        []huesdk.BellButton
+	relativeRotaries   []huesdk.RelativeRotary
+
+	unavailable map[string]error // keyed by CLIP v2 resource type
 }
 
 type snapshotLoadedMsg struct{ snap snapshot }
@@ -87,7 +99,7 @@ func fetchSnapshotCmd(client *huesdk.Client) tea.Cmd {
 			return snapshotErrMsg{err: err}
 		}
 
-		return snapshotLoadedMsg{snap: snapshot{
+		snap := snapshot{
 			lights:        lights,
 			rooms:         rooms,
 			zones:         zones,
@@ -100,8 +112,47 @@ func fetchSnapshotCmd(client *huesdk.Client) tea.Cmd {
 			contacts:      contacts,
 			buttons:       buttons,
 			tampers:       tampers,
-		}}
+		}
+		fetchExtras(ctx, client, &snap)
+		return snapshotLoadedMsg{snap: snap}
 	}
+}
+
+// fetchExtras fetches the resource types huetui added after its core
+// set. Unlike the core types, which every bridge has and which fail the
+// whole snapshot if they can't be read, these may simply not exist on a
+// given bridge or firmware (cameras, Matter, Hue Secure), so a failure
+// is recorded in snap.unavailable for that one type and everything else
+// carries on.
+func fetchExtras(ctx context.Context, client *huesdk.Client, snap *snapshot) {
+	snap.unavailable = map[string]error{}
+	extra := func(rtype string, fetch func() error) {
+		if err := fetch(); err != nil {
+			snap.unavailable[rtype] = err
+		}
+	}
+
+	extra("camera_motion", func() (err error) { snap.cameraMotions, err = client.GetCameraMotions(ctx); return })
+	extra("grouped_motion", func() (err error) { snap.groupedMotions, err = client.GetGroupedMotions(ctx); return })
+	extra("grouped_light_level", func() (err error) { snap.groupedLightLevels, err = client.GetGroupedLightLevels(ctx); return })
+	extra("bell_button", func() (err error) { snap.bellButtons, err = client.GetBellButtons(ctx); return })
+	extra("relative_rotary", func() (err error) { snap.relativeRotaries, err = client.GetRelativeRotaries(ctx); return })
+}
+
+// unavailableNote lists which of rtypes couldn't be fetched (see
+// fetchExtras), as a one-line note for under a category's table, or ""
+// if they all loaded.
+func unavailableNote(snap snapshot, rtypes ...string) string {
+	var missing []string
+	for _, t := range rtypes {
+		if _, ok := snap.unavailable[t]; ok {
+			missing = append(missing, strings.ReplaceAll(t, "_", " "))
+		}
+	}
+	if len(missing) == 0 {
+		return ""
+	}
+	return "couldn't load from this bridge: " + strings.Join(missing, ", ")
 }
 
 // -- membership: joining lights to the rooms/zones they belong to --

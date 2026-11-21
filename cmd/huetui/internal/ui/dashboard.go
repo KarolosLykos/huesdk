@@ -16,11 +16,12 @@ import (
 // cramming everything into too little space. Derived from the logo
 // header (10 rows) + log pane (9 rows) + the smallest usable main content
 // area (categoryPage's own ~10-row chrome plus a handful of visible
-// table rows); tune here if a real terminal run finds the fit still too
-// tight.
+// table rows), plus one row of room for an 11-entry sidebar -- the
+// sidebar's content budget is height-25 rows (see Resize). Tune here if
+// a real terminal run finds the fit still too tight.
 const (
 	minDashboardWidth  = 100
-	minDashboardHeight = 35
+	minDashboardHeight = 36
 )
 
 const (

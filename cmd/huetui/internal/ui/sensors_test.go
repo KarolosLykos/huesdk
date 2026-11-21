@@ -1,12 +1,14 @@
 package ui
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -155,8 +157,8 @@ func TestCategoryPage_EnterOnMotionOpensDetail(t *testing.T) {
 	msg := p.openDetail()()
 	if pm, ok := msg.(pushMsg); !ok {
 		t.Fatalf("enter on motion = %T, want pushMsg", msg)
-	} else if _, ok := pm.page.(*motionDetailPage); !ok {
-		t.Errorf("enter on motion pushed %T, want *motionDetailPage", pm.page)
+	} else if _, ok := pm.page.(*sensorDetailPage); !ok {
+		t.Errorf("enter on motion pushed %T, want *sensorDetailPage", pm.page)
 	}
 
 	p.sensors.SetCursor(1) // temperature row
@@ -165,21 +167,111 @@ func TestCategoryPage_EnterOnMotionOpensDetail(t *testing.T) {
 	}
 }
 
-func TestMotionDetailPage_AdjustClampsToRange(t *testing.T) {
-	snap := sensorSnapshot(t)
-	p := newMotionDetailPage(nil, snap.motions[0], "Hallway sensor")
+func TestSensorDetailPage_AdjustClampsToRange(t *testing.T) {
+	p := newSensorDetailPage(nil, buildSensorRows(sensorSnapshot(t))[0])
 
 	for range 5 {
 		p.Update(tea.KeyMsg{Type: tea.KeyRight})
 	}
-	if got := p.motion.Sensitivity.Sensitivity; got != 4 {
+	if got := p.row.sensitivity.Sensitivity; got != 4 {
 		t.Errorf("sensitivity after 5× right = %d, want clamped to 4", got)
 	}
 	if cmd := p.adjust(true); cmd != nil {
 		t.Error("adjust past the max still issued a request")
 	}
-	if !strings.Contains(p.View(), "4/4") {
+	if !strings.Contains(ansi.Strip(p.View()), "4/4") {
 		t.Errorf("View() missing sensitivity bar:\n%s", p.View())
+	}
+}
+
+func TestSensorDetailPage_FollowsSnapshot(t *testing.T) {
+	snap := sensorSnapshot(t)
+	p := newSensorDetailPage(nil, buildSensorRows(snap)[0])
+	snap.motions[0].Enabled = false
+	p.Update(snapshotLoadedMsg{snap: snap})
+	if p.row.enabled {
+		t.Error("detail page didn't pick up the new snapshot")
+	}
+}
+
+func TestExtraSensorKinds(t *testing.T) {
+	snap := sensorSnapshot(t)
+	snap.rooms = []huesdk.Room{{ID: "room1", Metadata: huesdk.Metadata{Name: "Hall"}}}
+	decode := func(js string, v any) {
+		if err := json.Unmarshal([]byte(js), v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decode(`[{"id":"cam1","owner":{"rid":"dev-motion","rtype":"device"},"enabled":true,
+		"motion":{"motion_report":{"changed":"x","motion":false}},"sensitivity":{"sensitivity":1,"sensitivity_max":3}}]`, &snap.cameraMotions)
+	decode(`[{"id":"gm1","owner":{"rid":"room1","rtype":"room"},"enabled":true,
+		"motion":{"motion":true,"motion_valid":true}}]`, &snap.groupedMotions)
+	decode(`[{"id":"gl1","owner":{"rid":"room1","rtype":"room"},"enabled":false,
+		"light":{"light_level":10001,"light_level_valid":true}}]`, &snap.groupedLightLevels)
+	decode(`[{"id":"bell1","owner":{"rid":"dev-switch","rtype":"device"},"metadata":{"control_id":1},
+		"button":{"button_report":{"updated":"x","event":"short_release"}}}]`, &snap.bellButtons)
+	decode(`[{"id":"dial1","owner":{"rid":"dev-switch","rtype":"device"},
+		"relative_rotary":{"rotary_report":{"updated":"x","action":"start","rotation":{"direction":"counter_clock_wise","steps":3,"duration":400}}}}]`, &snap.relativeRotaries)
+
+	rows := buildSensorRows(snap)[6:]
+	want := []struct {
+		kind              sensorKind
+		name, reading, en string
+		adjustable        bool
+	}{
+		{sensorCameraMotion, "Hallway sensor", "no motion", "yes", true},
+		{sensorGroupedMotion, "Hall", "motion detected", "yes", false},
+		{sensorGroupedLightLevel, "Hall", "10 lux", "no", false},
+		{sensorBellButton, "Dimmer", "short release", "—", false},
+		{sensorRotary, "Dimmer", "↺ 3 steps", "—", false},
+	}
+	if len(rows) != len(want) {
+		t.Fatalf("got %d extra rows, want %d", len(rows), len(want))
+	}
+	for i, w := range want {
+		r := rows[i]
+		if r.kind != w.kind || r.name != w.name || r.reading != w.reading || enabledCell(r) != w.en || r.adjustable() != w.adjustable {
+			t.Errorf("row %d = {%s %q %q %q %v}, want %+v", i, r.kind.label(), r.name, r.reading, enabledCell(r), r.adjustable(), w)
+		}
+	}
+
+	off := false
+	applySensorUpdate(&snap, sensorUpdatedMsg{kind: sensorGroupedMotion, id: "gm1", enabled: &off})
+	level := 3
+	applySensorUpdate(&snap, sensorUpdatedMsg{kind: sensorCameraMotion, id: "cam1", sensitivity: &level})
+	if snap.groupedMotions[0].Enabled || snap.cameraMotions[0].Sensitivity.Sensitivity != 3 {
+		t.Error("updates to the extra kinds weren't applied")
+	}
+}
+
+func TestFetchExtras_ToleratesMissingTypes(t *testing.T) {
+	client, _ := newFakeBridge(t, map[string]string{
+		"GET /clip/v2/resource/grouped_motion": `[{"id":"gm1","enabled":true}]`,
+	})
+	var snap snapshot
+	fetchExtras(context.Background(), client, &snap)
+
+	if len(snap.groupedMotions) != 1 {
+		t.Errorf("groupedMotions = %+v, want the one the bridge returned", snap.groupedMotions)
+	}
+	if _, ok := snap.unavailable["camera_motion"]; !ok {
+		t.Error("a 404 for camera_motion wasn't recorded as unavailable")
+	}
+	if _, ok := snap.unavailable["grouped_motion"]; ok {
+		t.Error("grouped_motion marked unavailable despite succeeding")
+	}
+}
+
+func TestSetSensitivityCmd_SendsToTheRightEndpoint(t *testing.T) {
+	client, fb := newFakeBridge(t, map[string]string{
+		"PUT /clip/v2/resource/camera_motion/cam1": `[{"rid":"cam1","rtype":"camera_motion"}]`,
+	})
+	msg := setSensitivityCmd(client, sensorCameraMotion, "cam1", 2)().(sensorUpdatedMsg)
+	if msg.err != nil {
+		t.Fatal(msg.err)
+	}
+	if req := fb.last(t); req.body != `{"sensitivity":{"sensitivity":2}}` {
+		t.Errorf("body = %s", req.body)
 	}
 }
 
@@ -194,5 +286,20 @@ func TestDashboard_SensorUpdatedAppliesAndLogs(t *testing.T) {
 	last := d.log.entries[len(d.log.entries)-1]
 	if last.message != "disabled Hallway sensor (motion)" {
 		t.Errorf("log = %q", last.message)
+	}
+}
+
+func TestSensors_UnavailableNoteKeepsHelpVisible(t *testing.T) {
+	snap := sensorSnapshot(t)
+	snap.unavailable = map[string]error{"camera_motion": errTest}
+	d := newDashboard(nil, "addr", snap, minDashboardWidth, minDashboardHeight)
+	d.sidebar.cursor = int(sidebarSensors)
+	d.syncCategoryFromSidebar()
+
+	out := ansi.Strip(d.View())
+	for _, want := range []string{"couldn't load from this bridge: camera motion", "space enable/disable"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("view at minimum size is missing %q", want)
+		}
 	}
 }
