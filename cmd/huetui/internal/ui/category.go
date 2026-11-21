@@ -311,6 +311,14 @@ func (p *categoryPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, nil
 
+	case deviceIdentifiedMsg:
+		if msg.err != nil {
+			p.message = errorStyle.Render("identify failed: " + msg.err.Error())
+		} else {
+			p.message = okStyle.Render("identifying -- watch for the blink")
+		}
+		return p, nil
+
 	case sensorUpdatedMsg:
 		// The data change itself arrives via the snapshotLoadedMsg the
 		// dashboard forwards right before this (see applySensorUpdate);
@@ -478,6 +486,11 @@ func (p *categoryPage) quickAction() tea.Cmd {
 		if i := p.scenes.Cursor(); i >= 0 && i < len(p.snap.scenes) {
 			return recallSceneCmd(p.client, p.snap.scenes[i].ID)
 		}
+	case tabDevices:
+		if i := p.devices.Cursor(); i >= 0 && i < len(p.snap.devices) {
+			p.message = ""
+			return identifyDeviceCmd(p.client, p.snap.devices[i].ID)
+		}
 	case tabSensors:
 		if r, ok := p.selectedSensor(); ok && r.kind.toggleable() {
 			p.message = ""
@@ -512,6 +525,15 @@ func (p *categoryPage) confirmDeleteSelected() tea.Cmd {
 		if i := p.scenes.Cursor(); i >= 0 && i < len(p.snap.scenes) {
 			s := p.snap.scenes[i]
 			return confirmDelete(p.client, kindScene, s.ID, s.Metadata.Name)
+		}
+	case tabDevices:
+		if i := p.devices.Cursor(); i >= 0 && i < len(p.snap.devices) {
+			d := p.snap.devices[i]
+			if isBridgeDevice(d) {
+				p.message = errorStyle.Render("the bridge itself can't be deleted")
+				return nil
+			}
+			return confirmDelete(p.client, kindDevice, d.ID, d.Metadata.Name)
 		}
 	}
 	return nil
@@ -592,7 +614,7 @@ func (p *categoryPage) View() string {
 func (p *categoryPage) helpLine() string {
 	switch p.active {
 	case tabDevices:
-		return "↑/↓ select · i info"
+		return "↑/↓ select · i info · space identify · d delete"
 	case tabSensors:
 		return "↑/↓ select · enter detail · i info · space enable/disable"
 	}

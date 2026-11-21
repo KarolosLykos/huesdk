@@ -190,6 +190,10 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 		d.logSceneCreated(msg)
 		return d.refreshAfterCreate(msg.err, d.updateTop(msg))
 
+	case deviceIdentifiedMsg:
+		d.logDeviceIdentified(msg)
+		return d.updateTop(msg)
+
 	case resourceDeletedMsg:
 		d.logResourceDeleted(msg)
 		removeDeleted(&d.snap, msg)
@@ -387,6 +391,20 @@ func (d *dashboard) logSceneCreated(msg sceneCreatedMsg) {
 		return
 	}
 	d.log.appendf("you", "created scene %s", msg.name)
+}
+
+func (d *dashboard) logDeviceIdentified(msg deviceIdentifiedMsg) {
+	name := msg.id
+	for _, dev := range d.snap.devices {
+		if dev.ID == msg.id {
+			name = dev.Metadata.Name
+		}
+	}
+	if msg.err != nil {
+		d.log.appendf("you", "identify %s failed: %s", name, msg.err)
+		return
+	}
+	d.log.appendf("you", "identified %s", name)
 }
 
 func (d *dashboard) logResourceDeleted(msg resourceDeletedMsg) {

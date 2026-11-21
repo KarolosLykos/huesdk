@@ -235,6 +235,26 @@ func serviceSummary(services []huesdk.ResourceRef) string {
 	return strings.Join(parts, ", ")
 }
 
+// deviceIdentifiedMsg reports the result of asking a device to blink.
+type deviceIdentifiedMsg struct {
+	id  string
+	err error
+}
+
+func identifyDeviceCmd(client *huesdk.Client, id string) tea.Cmd {
+	return func() tea.Msg {
+		_, err := client.UpdateDevice(context.Background(), id, huesdk.DeviceUpdate{
+			Identify: &huesdk.DeviceIdentify{Action: "identify"},
+		})
+		return deviceIdentifiedMsg{id: id, err: err}
+	}
+}
+
+func isBridgeDevice(d huesdk.Device) bool {
+	_, found := bridgeDevice([]huesdk.Device{d})
+	return found
+}
+
 func openBridgeInfo(client *huesdk.Client, addr string, snap snapshot) tea.Cmd {
 	p := &infoPage{
 		title: "Bridge (info)",

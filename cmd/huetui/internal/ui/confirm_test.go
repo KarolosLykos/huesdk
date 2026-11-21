@@ -86,3 +86,53 @@ func TestWithoutDoesNotAliasInput(t *testing.T) {
 		t.Errorf("in = %v, out = %v", in, out)
 	}
 }
+
+func TestRemoveDeleted_DeviceTakesItsServices(t *testing.T) {
+	snap := snapshot{
+		devices: []huesdk.Device{{ID: "d1"}, {ID: "d2"}},
+		lights:  []huesdk.Light{{ID: "l1", Owner: huesdk.ResourceRef{RID: "d1"}}, {ID: "l2", Owner: huesdk.ResourceRef{RID: "d2"}}},
+		motions: []huesdk.Motion{{ID: "m1", Owner: huesdk.ResourceRef{RID: "d1"}}},
+		buttons: []huesdk.Button{{ID: "b1", Owner: huesdk.ResourceRef{RID: "d2"}}},
+	}
+	removeDeleted(&snap, resourceDeletedMsg{kind: kindDevice, id: "d1"})
+	if len(snap.devices) != 1 || len(snap.lights) != 1 || snap.lights[0].ID != "l2" || len(snap.motions) != 0 || len(snap.buttons) != 1 {
+		t.Errorf("after deleting d1: %+v", snap)
+	}
+}
+
+func TestCategoryPage_DeviceKeys(t *testing.T) {
+	snap := snapshot{devices: []huesdk.Device{
+		{ID: "b", Metadata: huesdk.Metadata{Name: "Hue Bridge"}, Services: []huesdk.ResourceRef{{RType: "bridge"}}},
+		{ID: "d1", Metadata: huesdk.Metadata{Name: "Lamp"}},
+	}}
+	p := newCategoryPage(nil, snap, 110, 40)
+	p.active = tabDevices
+	press := func(k string) tea.Cmd {
+		_, cmd := p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)})
+		return cmd
+	}
+
+	if cmd := press("d"); cmd != nil {
+		t.Error("d on the bridge device should be refused, not confirmed")
+	}
+	if !strings.Contains(p.message, "can't be deleted") {
+		t.Errorf("message = %q", p.message)
+	}
+
+	p.devices.SetCursor(1)
+	pm, ok := press("d")().(pushMsg)
+	if !ok || !strings.Contains(pm.page.View(), `Delete device "Lamp"?`) {
+		t.Error("d on a regular device didn't push the confirm page")
+	}
+	if _, cmd := p.Update(tea.KeyMsg{Type: tea.KeySpace, Runes: []rune(" ")}); cmd == nil {
+		t.Error("space on a device didn't start identify")
+	}
+}
+
+func TestDashboard_DeviceIdentifiedLogs(t *testing.T) {
+	d := newDashboard(nil, "addr", snapshot{devices: []huesdk.Device{{ID: "d1", Metadata: huesdk.Metadata{Name: "Lamp"}}}}, 110, 38)
+	d.Update(deviceIdentifiedMsg{id: "d1"})
+	if last := d.log.entries[len(d.log.entries)-1]; last.message != "identified Lamp" {
+		t.Errorf("log = %q", last.message)
+	}
+}

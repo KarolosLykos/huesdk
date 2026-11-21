@@ -105,7 +105,17 @@ func removeDeleted(snap *snapshot, msg resourceDeletedMsg) {
 	case kindScene:
 		snap.scenes = without(snap.scenes, func(s huesdk.Scene) bool { return s.ID == msg.id })
 	case kindDevice:
+		// Deleting a device takes its services with it on the bridge, so
+		// its lights and sensors go too.
+		owned := func(owner huesdk.ResourceRef) bool { return owner.RID == msg.id }
 		snap.devices = without(snap.devices, func(d huesdk.Device) bool { return d.ID == msg.id })
+		snap.lights = without(snap.lights, func(l huesdk.Light) bool { return owned(l.Owner) })
+		snap.motions = without(snap.motions, func(m huesdk.Motion) bool { return owned(m.Owner) })
+		snap.temperatures = without(snap.temperatures, func(t huesdk.Temperature) bool { return owned(t.Owner) })
+		snap.lightLevels = without(snap.lightLevels, func(l huesdk.LightLevel) bool { return owned(l.Owner) })
+		snap.contacts = without(snap.contacts, func(c huesdk.Contact) bool { return owned(c.Owner) })
+		snap.buttons = without(snap.buttons, func(b huesdk.Button) bool { return owned(b.Owner) })
+		snap.tampers = without(snap.tampers, func(t huesdk.Tamper) bool { return owned(t.Owner) })
 	}
 }
 
