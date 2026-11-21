@@ -7,10 +7,14 @@ import (
 )
 
 // SmartSceneClockTime is a time of day within a SmartSceneTimePoint.
+// All three fields are required by the bridge's schema (a request
+// without "second" is rejected with a json-schema validation error,
+// confirmed against a real bridge), so none of them are omitempty --
+// Second is usually 0 and must still be sent.
 type SmartSceneClockTime struct {
 	Hour   int `json:"hour"`
 	Minute int `json:"minute"`
-	Second int `json:"second,omitempty"`
+	Second int `json:"second"`
 }
 
 // SmartSceneTimePoint specifies when a smart scene timeslot begins:

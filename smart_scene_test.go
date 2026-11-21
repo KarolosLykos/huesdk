@@ -197,3 +197,33 @@ func TestGetSmartScenes_MalformedJSON(t *testing.T) {
 		t.Fatal("GetSmartScenes() error = nil, want error")
 	}
 }
+
+// TestSmartSceneClockTime_AlwaysSendsSecond guards a bug found against a
+// real bridge: with omitempty, a whole-minute time (Second: 0) dropped
+// "second", and the bridge rejected the request as missing a required
+// field.
+func TestSmartSceneClockTime_AlwaysSendsSecond(t *testing.T) {
+	var body []byte
+	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ = io.ReadAll(r.Body)
+		w.Write([]byte(`{"errors":[],"data":[{"rid":"smart-scene-1","rtype":"smart_scene"}]}`))
+	})
+
+	_, err := c.CreateSmartScene(context.Background(), SmartSceneCreate{
+		Metadata: SceneMetadata{Name: "Morning"},
+		Group:    ResourceRef{RID: "room-1", RType: "room"},
+		WeekTimeslots: []SmartSceneDayTimeslots{{
+			Timeslots: []SmartSceneTimeslot{{
+				StartTime: SmartSceneTimePoint{Kind: "time", Time: &SmartSceneClockTime{Hour: 7, Minute: 30}},
+				Target:    ResourceRef{RID: "scene-1", RType: "scene"},
+			}},
+			Recurrence: []string{"monday"},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("CreateSmartScene() error = %v", err)
+	}
+	if !strings.Contains(string(body), `"time":{"hour":7,"minute":30,"second":0}`) {
+		t.Errorf("request body = %s, want a time with hour, minute, and second", body)
+	}
+}
