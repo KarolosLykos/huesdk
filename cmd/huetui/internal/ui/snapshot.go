@@ -16,6 +16,7 @@ type snapshot struct {
 	zones         []huesdk.Zone
 	scenes        []huesdk.Scene
 	groupedLights []huesdk.GroupedLight
+	devices       []huesdk.Device
 }
 
 type snapshotLoadedMsg struct{ snap snapshot }
@@ -23,9 +24,9 @@ type snapshotLoadedMsg struct{ snap snapshot }
 type snapshotErrMsg struct{ err error }
 
 // fetchSnapshotCmd fetches every resource type the dashboard covers. The
-// five calls are small and the bridge is on the local network, so they're
+// calls are small and the bridge is on the local network, so they're
 // made one after another in a single command rather than orchestrated as
-// five parallel tea.Cmds -- simpler, and fast enough in practice.
+// parallel tea.Cmds -- simpler, and fast enough in practice.
 func fetchSnapshotCmd(client *huesdk.Client) tea.Cmd {
 	return func() tea.Msg {
 		ctx := context.Background()
@@ -50,6 +51,10 @@ func fetchSnapshotCmd(client *huesdk.Client) tea.Cmd {
 		if err != nil {
 			return snapshotErrMsg{err: err}
 		}
+		devices, err := client.GetDevices(ctx)
+		if err != nil {
+			return snapshotErrMsg{err: err}
+		}
 
 		return snapshotLoadedMsg{snap: snapshot{
 			lights:        lights,
@@ -57,6 +62,7 @@ func fetchSnapshotCmd(client *huesdk.Client) tea.Cmd {
 			zones:         zones,
 			scenes:        scenes,
 			groupedLights: groupedLights,
+			devices:       devices,
 		}}
 	}
 }
@@ -65,8 +71,9 @@ func fetchSnapshotCmd(client *huesdk.Client) tea.Cmd {
 //
 // A Light's Owner is the ResourceRef of the device it belongs to, which
 // is also what Room/Zone.Children lists (as RType "device") -- so a
-// light's room/zone membership is found via its owning device ID, with
-// no separate GetDevices call needed.
+// light's room/zone membership is found via its owning device ID. The
+// same deviceRoom map serves the Devices tab directly, keyed by each
+// device's own ID.
 
 // deviceRoom maps a device ID to the room it belongs to (at most one,
 // per the CLIP v2 API itself -- see Room's doc comment).

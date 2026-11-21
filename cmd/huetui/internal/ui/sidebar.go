@@ -7,8 +7,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// sidebarItem is one row in the sidebar: the Bridge entry, plus the 4
-// resource categories category.go's tabKind also names.
+// sidebarItem is one row in the sidebar: the Bridge entry, plus the
+// resource categories category.go's tabKind also names, in the same
+// order (toTabKind relies on that).
 type sidebarItem int
 
 const (
@@ -17,6 +18,7 @@ const (
 	sidebarZones
 	sidebarLights
 	sidebarScenes
+	sidebarDevices
 	sidebarCount
 )
 
@@ -32,13 +34,15 @@ func (i sidebarItem) label() string {
 		return "Lights"
 	case sidebarScenes:
 		return "Scenes"
+	case sidebarDevices:
+		return "Devices"
 	default:
 		return ""
 	}
 }
 
 // toTabKind maps a resource sidebarItem to category.go's tabKind. Only
-// valid for the 4 resource items -- never called for sidebarBridge,
+// valid for the resource items -- never called for sidebarBridge,
 // which has no table of its own (dashboard shows a bridge overview card
 // in the main pane instead).
 func (i sidebarItem) toTabKind() tabKind {

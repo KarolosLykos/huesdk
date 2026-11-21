@@ -60,6 +60,7 @@ const (
 	tabZones
 	tabLights
 	tabScenes
+	tabDevices
 	tabCount
 )
 
@@ -73,12 +74,14 @@ func (k tabKind) label() string {
 		return "Lights"
 	case tabScenes:
 		return "Scenes"
+	case tabDevices:
+		return "Devices"
 	default:
 		return ""
 	}
 }
 
-// categoryPage is the permanent bottom of the navigation stack: the four
+// categoryPage is the permanent bottom of the navigation stack: the
 // resource lists. Which one is active is driven entirely by the
 // sidebar (see dashboard.go's syncCategoryFromSidebar) -- categoryPage
 // itself no longer switches its own active tab or owns a tab bar; that
@@ -101,6 +104,7 @@ type categoryPage struct {
 	zones          simpleTable
 	lights         lightsTable
 	scenes         simpleTable
+	devices        simpleTable
 	togglingLights map[string]bool
 
 	width, height int
@@ -124,6 +128,11 @@ func newCategoryPage(client *huesdk.Client, snap snapshot, width, height int) *c
 		scenes: newSimpleTable("Name",
 			table.Column{Title: "Group", Width: colRoomWidth},
 			table.Column{Title: "Targets", Width: 10},
+		),
+		devices: newSimpleTable("Name",
+			table.Column{Title: "Model", Width: colModelWidth},
+			table.Column{Title: "Room", Width: colRoomWidth},
+			table.Column{Title: "Software", Width: colSoftwareWidth},
 		),
 		togglingLights: map[string]bool{},
 	}
@@ -155,6 +164,7 @@ func (p *categoryPage) setSnapshot(snap snapshot) {
 	p.rebuildZonesTable()
 	p.lights.SetLights(snap.lights, p.roomNamesFor(snap.lights), p.togglingLights)
 	p.rebuildScenesTable()
+	p.rebuildDevicesTable()
 }
 
 func (p *categoryPage) roomNamesFor(lights []huesdk.Light) []string {
@@ -209,6 +219,33 @@ func (p *categoryPage) rebuildScenesTable() {
 	p.scenes.SetRows(rows)
 }
 
+func (p *categoryPage) rebuildDevicesTable() {
+	rows := make([]table.Row, len(p.snap.devices))
+	for i, d := range p.snap.devices {
+		roomName := "—"
+		if roomID, ok := p.roomByDevice[d.ID]; ok {
+			roomName = p.roomNameByID[roomID]
+		}
+		rows[i] = table.Row{
+			iconDevice + " " + d.Metadata.Name,
+			deviceModel(d),
+			roomName,
+			valueOr(d.ProductData.SoftwareVersion, "—"),
+		}
+	}
+	p.devices.SetRows(rows)
+}
+
+// deviceModel prefers the human-readable product name ("Hue color lamp")
+// over the raw model ID ("LCA001"), falling back to the ID when a
+// device doesn't report one.
+func deviceModel(d huesdk.Device) string {
+	if d.ProductData.ProductName != "" {
+		return d.ProductData.ProductName
+	}
+	return valueOr(d.ProductData.ModelID, "—")
+}
+
 func groupStateCell(gl huesdk.GroupedLight, found bool) string {
 	if !found {
 		return onStateCell(nil, false)
@@ -229,6 +266,7 @@ func (p *categoryPage) Resize(width, height int) {
 	p.zones.Resize(width, height)
 	p.lights.Resize(width, height)
 	p.scenes.Resize(width, height)
+	p.devices.Resize(width, height)
 }
 
 func (p *categoryPage) Update(msg tea.Msg) (page, tea.Cmd) {
@@ -361,6 +399,10 @@ func (p *categoryPage) openInfo() tea.Cmd {
 		if i := p.scenes.Cursor(); i >= 0 && i < len(p.snap.scenes) {
 			return openSceneInfo(p.snap.scenes[i])
 		}
+	case tabDevices:
+		if i := p.devices.Cursor(); i >= 0 && i < len(p.snap.devices) {
+			return openDeviceInfo(p.client, p.snap.devices[i])
+		}
 	}
 	return nil
 }
@@ -417,6 +459,8 @@ func (p *categoryPage) delegateToActiveTable(msg tea.Msg) tea.Cmd {
 		p.lights, cmd = p.lights.Update(msg)
 	case tabScenes:
 		p.scenes, cmd = p.scenes.Update(msg)
+	case tabDevices:
+		p.devices, cmd = p.devices.Update(msg)
 	}
 	return cmd
 }
@@ -433,6 +477,8 @@ func (p *categoryPage) View() string {
 		b.WriteString(p.lights.View())
 	case tabScenes:
 		b.WriteString(p.scenes.View())
+	case tabDevices:
+		b.WriteString(p.devices.View())
 	}
 
 	if p.message != "" {
@@ -444,6 +490,9 @@ func (p *categoryPage) View() string {
 }
 
 func (p *categoryPage) helpLine() string {
+	if p.active == tabDevices {
+		return "↑/↓ select · i info"
+	}
 	var b strings.Builder
 	b.WriteString("↑/↓ select · enter detail · i info · space ")
 	if p.active == tabScenes {

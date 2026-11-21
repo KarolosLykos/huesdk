@@ -36,11 +36,10 @@ func (p *infoPage) Update(msg tea.Msg) (page, tea.Cmd) {
 	switch msg := msg.(type) {
 	case infoLoadedMsg:
 		p.loading = false
-		if msg.err != nil {
-			p.err = msg.err
-		} else {
-			p.fields = append(p.fields, msg.fields...)
-		}
+		// Partial results still show: a fetch that got one of several
+		// fields before failing returns both, see fetchDeviceStatusCmd.
+		p.fields = append(p.fields, msg.fields...)
+		p.err = msg.err
 		return p, nil
 
 	case tea.KeyMsg:
@@ -142,6 +141,100 @@ func fetchLightDeviceInfoCmd(client *huesdk.Client, deviceID string) tea.Cmd {
 	}
 }
 
+// openDeviceInfo shows a device's identity straight from the snapshot,
+// then fetches the battery and firmware-update state, which live on the
+// device's own device_power/device_software_update services rather than
+// on the Device resource itself. Devices with neither service (e.g. a
+// mains-powered bridge) get no extra fetch at all.
+func openDeviceInfo(client *huesdk.Client, dev huesdk.Device) tea.Cmd {
+	fields := [][2]string{
+		{"ID", dev.ID},
+		{"Product", valueOr(dev.ProductData.ProductName, "—")},
+		{"Model", valueOr(dev.ProductData.ModelID, "—")},
+		{"Manufacturer", valueOr(dev.ProductData.ManufacturerName, "—")},
+		{"Software", valueOr(dev.ProductData.SoftwareVersion, "—")},
+		{"Archetype", valueOr(dev.Metadata.Archetype, "—")},
+		{"Services", serviceSummary(dev.Services)},
+	}
+	p := &infoPage{title: "Devices › " + dev.Metadata.Name + " (info)", fields: fields}
+
+	powerID, updateID := serviceID(dev.Services, "device_power"), serviceID(dev.Services, "device_software_update")
+	if powerID == "" && updateID == "" {
+		return push(p)
+	}
+	p.loading = true
+	return pushWith(p, fetchDeviceStatusCmd(client, powerID, updateID))
+}
+
+func fetchDeviceStatusCmd(client *huesdk.Client, powerID, updateID string) tea.Cmd {
+	return func() tea.Msg {
+		ctx := context.Background()
+		var fields [][2]string
+		if powerID != "" {
+			power, err := client.GetDevicePower(ctx, powerID)
+			if err != nil {
+				return infoLoadedMsg{err: err}
+			}
+			fields = append(fields, [2]string{"Battery", batteryText(power)})
+		}
+		if updateID != "" {
+			upd, err := client.GetDeviceSoftwareUpdate(ctx, updateID)
+			if err != nil {
+				return infoLoadedMsg{fields: fields, err: err}
+			}
+			fields = append(fields, [2]string{"Update", strings.ReplaceAll(valueOr(upd.State, "—"), "_", " ")})
+		}
+		return infoLoadedMsg{fields: fields}
+	}
+}
+
+func batteryText(power *huesdk.DevicePower) string {
+	state := power.PowerState.BatteryState
+	if power.PowerState.BatteryLevel == nil {
+		return valueOr(state, "—")
+	}
+	if state == "" {
+		return fmt.Sprintf("%d%%", *power.PowerState.BatteryLevel)
+	}
+	return fmt.Sprintf("%d%% (%s)", *power.PowerState.BatteryLevel, state)
+}
+
+// serviceID returns the RID of the first service of the given type, or
+// "" if the device exposes none.
+func serviceID(services []huesdk.ResourceRef, rtype string) string {
+	for _, s := range services {
+		if s.RType == rtype {
+			return s.RID
+		}
+	}
+	return ""
+}
+
+// serviceSummary lists a device's service types in first-seen order,
+// collapsing repeats into a count (a dimmer switch has four "button"
+// services, which reads better as "button (4)").
+func serviceSummary(services []huesdk.ResourceRef) string {
+	if len(services) == 0 {
+		return "—"
+	}
+	counts := map[string]int{}
+	var order []string
+	for _, s := range services {
+		if counts[s.RType] == 0 {
+			order = append(order, s.RType)
+		}
+		counts[s.RType]++
+	}
+	parts := make([]string, len(order))
+	for i, t := range order {
+		parts[i] = t
+		if counts[t] > 1 {
+			parts[i] = fmt.Sprintf("%s (%d)", t, counts[t])
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
 func openBridgeInfo(client *huesdk.Client, addr string, snap snapshot) tea.Cmd {
 	p := &infoPage{
 		title: "Bridge (info)",
@@ -151,6 +244,7 @@ func openBridgeInfo(client *huesdk.Client, addr string, snap snapshot) tea.Cmd {
 			{"Zones", fmt.Sprintf("%d", len(snap.zones))},
 			{"Lights", fmt.Sprintf("%d", len(snap.lights))},
 			{"Scenes", fmt.Sprintf("%d", len(snap.scenes))},
+			{"Devices", fmt.Sprintf("%d", len(snap.devices))},
 		},
 		loading: true,
 	}

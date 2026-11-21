@@ -15,6 +15,7 @@ const (
 	iconZone   = "▦"
 	iconLights = "◆" // the Lights category itself, in the sidebar
 	iconScene  = "▶"
+	iconDevice = "◘"
 
 	iconLightBulb      = "◎" // round bulb shapes: classic/sultan/candle/luster/vintage bulbs
 	iconLightStrip     = "▬" // hue_lightstrip and anything else with "strip" in its archetype
@@ -41,6 +42,8 @@ func (i sidebarItem) icon() string {
 		return iconLights
 	case sidebarScenes:
 		return iconScene
+	case sidebarDevices:
+		return iconDevice
 	default:
 		return ""
 	}

@@ -36,8 +36,8 @@ const (
 	focusMain
 )
 
-// dashboard is huetui's main screen: a sidebar (Bridge/Rooms/Zones/
-// Lights/Scenes), a main content pane driven by the navigation stack
+// dashboard is huetui's main screen: a sidebar (Bridge plus each
+// resource category), a main content pane driven by the navigation stack
 // from last session (stack[0] is always *categoryPage; anything pushed
 // on top renders inside this same pane, not full-screen), and a log pane
 // fed by both local actions and the bridge's own live eventstream (see
@@ -467,12 +467,13 @@ func (d *dashboard) bridgeOverview() string {
 	}
 
 	return fmt.Sprintf(
-		"%s\n\n%s\n%s\n%s\n%s\n\n%s",
+		"%s\n\n%s\n%s\n%s\n%s\n%-10s%d\n\n%s",
 		titleStyle.Render("Bridge"),
 		row("Rooms", len(d.snap.rooms), roomsOn, "on"),
 		row("Zones", len(d.snap.zones), zonesOn, "on"),
 		row("Lights", len(d.snap.lights), lightsOn, "on"),
 		row("Scenes", len(d.snap.scenes), scenesActive, "active"),
+		"Devices", len(d.snap.devices),
 		helpStyle.Render("i  bridge info"),
 	)
 }
