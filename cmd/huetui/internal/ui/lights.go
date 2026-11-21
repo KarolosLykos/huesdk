@@ -12,16 +12,18 @@ import (
 // -- messages & commands --
 
 type lightToggledMsg struct {
-	id  string
-	on  bool
-	err error
+	id          string
+	on          bool
+	err         error
+	unconfirmed bool // sent, but the light didn't confirm it (see splitUnreachable)
 }
 
 func toggleLightCmd(client *huesdk.Client, id string, on bool) tea.Cmd {
 	return func() tea.Msg {
 		onState := huesdk.OnState{On: on}
 		_, err := client.UpdateLight(context.Background(), id, huesdk.LightUpdate{On: &onState})
-		return lightToggledMsg{id: id, on: on, err: err}
+		err, unconfirmed := splitUnreachable(err)
+		return lightToggledMsg{id: id, on: on, err: err, unconfirmed: unconfirmed}
 	}
 }
 

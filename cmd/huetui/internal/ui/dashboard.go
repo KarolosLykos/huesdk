@@ -396,38 +396,50 @@ func (d *dashboard) syncCategoryFromSidebar() {
 
 func (d *dashboard) logLightToggled(msg lightToggledMsg) {
 	name := d.lightName(msg.id)
-	if msg.err != nil {
+	switch {
+	case msg.err != nil:
 		d.log.appendf("you", "toggle %s failed: %s", name, msg.err)
-		return
+	case msg.unconfirmed:
+		d.log.appendf("you", "turned %s %s, but it didn't confirm -- it may be unreachable", name, onOff(msg.on))
+	default:
+		d.log.appendf("you", "turned %s %s", name, onOff(msg.on))
 	}
-	d.log.appendf("you", "turned %s %s", name, onOff(msg.on))
 }
 
 func (d *dashboard) logGroupToggled(msg groupToggledMsg) {
 	name := d.groupName(msg.id)
-	if msg.err != nil {
+	switch {
+	case msg.err != nil:
 		d.log.appendf("you", "toggle %s failed: %s", name, msg.err)
-		return
+	case msg.unconfirmed:
+		d.log.appendf("you", "turned %s %s, but a light in it didn't confirm -- it may be unreachable", name, onOff(msg.on))
+	default:
+		d.log.appendf("you", "turned %s %s", name, onOff(msg.on))
 	}
-	d.log.appendf("you", "turned %s %s", name, onOff(msg.on))
 }
 
 func (d *dashboard) logSceneRecalled(msg sceneRecalledMsg) {
 	name := d.sceneName(msg.id)
-	if msg.err != nil {
+	switch {
+	case msg.err != nil:
 		d.log.appendf("you", "recall %s failed: %s", name, msg.err)
-		return
+	case msg.unconfirmed:
+		d.log.appendf("you", "recalled scene %s, but a light in it didn't confirm -- it may be unreachable", name)
+	default:
+		d.log.appendf("you", "recalled scene %s", name)
 	}
-	d.log.appendf("you", "recalled scene %s", name)
 }
 
 func (d *dashboard) logLightUpdated(msg lightUpdatedMsg) {
 	name := d.lightName(msg.id)
-	if msg.err != nil {
+	switch {
+	case msg.err != nil:
 		d.log.appendf("you", "update %s failed: %s", name, msg.err)
-		return
+	case msg.unconfirmed:
+		d.log.appendf("you", "updated %s, but it didn't confirm -- it may be unreachable", name)
+	default:
+		d.log.appendf("you", "updated %s", name)
 	}
-	d.log.appendf("you", "updated %s", name)
 }
 
 func (d *dashboard) logGroupCreated(msg groupCreatedMsg) {

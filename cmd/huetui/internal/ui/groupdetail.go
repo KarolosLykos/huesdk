@@ -93,6 +93,9 @@ func (p *groupDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		if msg.err != nil {
 			p.message = errorStyle.Render("toggle failed: " + msg.err.Error())
 		} else {
+			if msg.unconfirmed {
+				p.message = unreachableNote("a light in it")
+			}
 			if p.on == nil {
 				p.on = &huesdk.OnState{}
 			}

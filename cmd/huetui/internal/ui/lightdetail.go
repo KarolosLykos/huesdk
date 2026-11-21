@@ -10,14 +10,16 @@ import (
 )
 
 type lightUpdatedMsg struct {
-	id  string
-	err error
+	id          string
+	err         error
+	unconfirmed bool // sent, but the light didn't confirm it (see splitUnreachable)
 }
 
 func updateLightCmd(client *huesdk.Client, id string, update huesdk.LightUpdate) tea.Cmd {
 	return func() tea.Msg {
 		_, err := client.UpdateLight(context.Background(), id, update)
-		return lightUpdatedMsg{id: id, err: err}
+		err, unconfirmed := splitUnreachable(err)
+		return lightUpdatedMsg{id: id, err: err, unconfirmed: unconfirmed}
 	}
 }
 
@@ -96,9 +98,13 @@ func (p *lightDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 			return p, nil
 		}
 		p.toggling = false
-		if msg.err != nil {
+		switch {
+		case msg.err != nil:
 			p.message = errorStyle.Render("toggle failed: " + msg.err.Error())
-		} else {
+		case msg.unconfirmed:
+			p.light.On.On = msg.on
+			p.message = unreachableNote("the light")
+		default:
 			p.light.On.On = msg.on
 			p.message = ""
 		}
@@ -108,8 +114,11 @@ func (p *lightDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		if msg.id != p.light.ID {
 			return p, nil
 		}
-		if msg.err != nil {
+		switch {
+		case msg.err != nil:
 			p.message = errorStyle.Render("update failed: " + msg.err.Error())
+		case msg.unconfirmed:
+			p.message = unreachableNote("the light")
 		}
 		return p, nil
 

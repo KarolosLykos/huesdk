@@ -14,28 +14,32 @@ import (
 // Scenes recall action --
 
 type groupToggledMsg struct {
-	id  string
-	on  bool
-	err error
+	id          string
+	on          bool
+	err         error
+	unconfirmed bool // sent, but some light didn't confirm it (see splitUnreachable)
 }
 
 func toggleGroupCmd(client *huesdk.Client, id string, on bool) tea.Cmd {
 	return func() tea.Msg {
 		onState := huesdk.OnState{On: on}
 		_, err := client.UpdateGroupedLight(context.Background(), id, huesdk.GroupedLightUpdate{On: &onState})
-		return groupToggledMsg{id: id, on: on, err: err}
+		err, unconfirmed := splitUnreachable(err)
+		return groupToggledMsg{id: id, on: on, err: err, unconfirmed: unconfirmed}
 	}
 }
 
 type sceneRecalledMsg struct {
-	id  string
-	err error
+	id          string
+	err         error
+	unconfirmed bool // sent, but some light didn't confirm it (see splitUnreachable)
 }
 
 func recallSceneCmd(client *huesdk.Client, id string) tea.Cmd {
 	return func() tea.Msg {
 		_, err := client.RecallScene(context.Background(), id, huesdk.SceneRecall{Action: "active"})
-		return sceneRecalledMsg{id: id, err: err}
+		err, unconfirmed := splitUnreachable(err)
+		return sceneRecalledMsg{id: id, err: err, unconfirmed: unconfirmed}
 	}
 }
 
@@ -433,9 +437,12 @@ func (p *categoryPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		return p, nil
 
 	case sceneRecalledMsg:
-		if msg.err != nil {
+		switch {
+		case msg.err != nil:
 			p.message = errorStyle.Render("recall failed: " + msg.err.Error())
-		} else {
+		case msg.unconfirmed:
+			p.message = unreachableNote("a light in it")
+		default:
 			p.message = okStyle.Render("scene recalled")
 		}
 		return p, nil
@@ -451,6 +458,9 @@ func (p *categoryPage) handleLightToggled(msg lightToggledMsg) tea.Cmd {
 	if msg.err != nil {
 		p.message = errorStyle.Render("toggle failed: " + msg.err.Error())
 	} else {
+		if msg.unconfirmed {
+			p.message = unreachableNote("the light")
+		}
 		for i := range p.snap.lights {
 			if p.snap.lights[i].ID == msg.id {
 				p.snap.lights[i].On.On = msg.on
@@ -465,6 +475,9 @@ func (p *categoryPage) handleGroupToggled(msg groupToggledMsg) tea.Cmd {
 	if msg.err != nil {
 		p.message = errorStyle.Render("toggle failed: " + msg.err.Error())
 		return nil
+	}
+	if msg.unconfirmed {
+		p.message = unreachableNote("a light in it")
 	}
 	for i := range p.snap.groupedLights {
 		if p.snap.groupedLights[i].ID == msg.id {

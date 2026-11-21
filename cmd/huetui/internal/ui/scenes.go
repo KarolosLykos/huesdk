@@ -148,9 +148,12 @@ func (p *sceneDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 			return p, nil
 		}
 		p.busy = false
-		if msg.err != nil {
+		switch {
+		case msg.err != nil:
 			p.message = errorStyle.Render("recall failed: " + msg.err.Error())
-		} else {
+		case msg.unconfirmed:
+			p.message = unreachableNote("a light in it")
+		default:
 			p.message = okStyle.Render("scene recalled")
 		}
 		return p, nil

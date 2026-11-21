@@ -19,7 +19,8 @@ type fakeRequest struct {
 
 // fakeBridge is a TLS test server standing in for a Hue bridge, so a
 // command's real HTTP round trip can be tested without hardware. Each
-// route maps "METHOD /path" to the JSON "data" array it returns; any
+// route maps "METHOD /path" to the JSON "data" array it returns (or,
+// prefixed "RAW 207 ", to a whole response body sent as a 207); any
 // other request gets a 404, like a resource type the bridge doesn't
 // have.
 type fakeBridge struct {
@@ -37,6 +38,13 @@ func newFakeBridge(t *testing.T, routes map[string]string) (*huesdk.Client, *fak
 		fb.mu.Unlock()
 
 		data, ok := routes[r.Method+" "+r.URL.Path]
+		if raw, isRaw := strings.CutPrefix(data, "RAW 207 "); ok && isRaw {
+			// A whole response body, sent as a 207 Multi-Status -- what the
+			// bridge does when it accepts a command with a warning.
+			w.WriteHeader(http.StatusMultiStatus)
+			_, _ = w.Write([]byte(raw))
+			return
+		}
 		if !ok {
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte(`{"errors":[{"description":"resource not found"}],"data":[]}`))
