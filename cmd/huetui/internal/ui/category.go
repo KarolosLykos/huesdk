@@ -64,6 +64,7 @@ const (
 	tabSensors
 	tabAutomations
 	tabEntertainment
+	tabSecurity
 	tabCount
 )
 
@@ -85,6 +86,8 @@ func (k tabKind) label() string {
 		return "Automations"
 	case tabEntertainment:
 		return "Entertainment"
+	case tabSecurity:
+		return "Security"
 	default:
 		return ""
 	}
@@ -109,6 +112,7 @@ type categoryPage struct {
 	zoneNameByID  map[string]string
 	sensorRows    []sensorRow
 	autoRows      []automationRow
+	securityRows  []securityRow
 
 	active         tabKind
 	rooms          simpleTable
@@ -119,6 +123,7 @@ type categoryPage struct {
 	sensors        simpleTable
 	automations    simpleTable
 	entertainment  simpleTable
+	security       simpleTable
 	togglingLights map[string]bool
 
 	width, height int
@@ -163,6 +168,11 @@ func newCategoryPage(client *huesdk.Client, snap snapshot, width, height int) *c
 			table.Column{Title: "Status", Width: 10},
 			table.Column{Title: "Lights", Width: 8},
 		),
+		security: newSimpleTable("Name",
+			table.Column{Title: "Type", Width: 22},
+			table.Column{Title: "Status", Width: colReadingWidth},
+			table.Column{Title: "Enabled", Width: colEnabledWidth},
+		),
 		togglingLights: map[string]bool{},
 	}
 	p.setSnapshot(snap)
@@ -202,6 +212,13 @@ func (p *categoryPage) setSnapshot(snap snapshot) {
 	p.resizeAutomations()
 	p.entertainment.SetRows(entertainmentTableRows(snap.entertainmentConfigs))
 	p.resizeWithNote(&p.entertainment, p.entertainmentNote())
+	p.securityRows = buildSecurityRows(snap)
+	p.security.SetRows(securityTableRows(snap, p.securityRows))
+	p.resizeWithNote(&p.security, p.securityNote())
+}
+
+func (p *categoryPage) securityNote() string {
+	return unavailableNote(p.snap, "motion_area_configuration", "security_area_motion", "convenience_area_motion")
 }
 
 func (p *categoryPage) entertainmentNote() string {
@@ -348,6 +365,7 @@ func (p *categoryPage) Resize(width, height int) {
 	p.resizeSensors()
 	p.resizeAutomations()
 	p.resizeWithNote(&p.entertainment, p.entertainmentNote())
+	p.resizeWithNote(&p.security, p.securityNote())
 }
 
 func (p *categoryPage) Update(msg tea.Msg) (page, tea.Cmd) {
@@ -455,6 +473,8 @@ func (p *categoryPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 			return p, push(newSceneCreatePage(p.client, sceneGroupChoices(p.snap, p.roomMembers, p.zoneMembers)))
 		case tabEntertainment:
 			return p, push(newEntertainmentCreatePage(p.client, renderers(p.snap)))
+		case tabSecurity:
+			return p, push(newMotionAreaCreatePage(p.client, p.snap))
 		case tabAutomations:
 			return p, push(&choicePage{title: "Automations › New", choices: []choice{
 				{"Smart scene: a weekly schedule of scenes for a room or zone", push(newSmartSceneCreatePage(p.client, smartSceneGroups(p.snap)))},
@@ -508,6 +528,18 @@ func (p *categoryPage) openDetail() tea.Cmd {
 		if c, ok := p.selectedEntertainment(); ok {
 			return push(newEntertainmentDetailPage(p.client, p.snap, c))
 		}
+	case tabSecurity:
+		if r, ok := p.selectedSecurity(); ok {
+			if r.area != nil {
+				return push(newMotionAreaDetailPage(p.client, p.snap, *r.area))
+			}
+			if r.service.adjustable() {
+				d := newSensorDetailPage(p.client, *r.service)
+				d.section, d.rows = "Security", buildAreaMotionRows
+				return push(d)
+			}
+			return openSensorInfo(*r.service)
+		}
 	case tabSensors:
 		if r, ok := p.selectedSensor(); ok {
 			if r.adjustable() {
@@ -555,6 +587,10 @@ func (p *categoryPage) openInfo() tea.Cmd {
 		if c, ok := p.selectedEntertainment(); ok {
 			return openEntertainmentInfo(p.snap, c)
 		}
+	case tabSecurity:
+		if r, ok := p.selectedSecurity(); ok {
+			return openSecurityInfo(p.snap, r)
+		}
 	}
 	return nil
 }
@@ -592,8 +628,25 @@ func (p *categoryPage) quickAction() tea.Cmd {
 			p.message = ""
 			return toggleAutomationCmd(p.client, r.kind, r.id, !r.on)
 		}
+	case tabSecurity:
+		if r, ok := p.selectedSecurity(); ok {
+			p.message = ""
+			if r.area != nil {
+				on := !r.area.Enabled
+				return updateMotionAreaCmd(p.client, r.area.ID, huesdk.MotionAreaConfigurationUpdate{Enabled: &on})
+			}
+			return setSensorEnabledCmd(p.client, r.service.kind, r.service.id, !r.service.enabled)
+		}
 	}
 	return nil
+}
+
+func (p *categoryPage) selectedSecurity() (securityRow, bool) {
+	i := p.security.Cursor()
+	if i < 0 || i >= len(p.securityRows) {
+		return securityRow{}, false
+	}
+	return p.securityRows[i], true
 }
 
 func (p *categoryPage) selectedEntertainment() (huesdk.EntertainmentConfiguration, bool) {
@@ -659,6 +712,10 @@ func (p *categoryPage) confirmDeleteSelected() tea.Cmd {
 		if c, ok := p.selectedEntertainment(); ok {
 			return confirmDelete(p.client, kindEntertainment, c.ID, c.Metadata.Name)
 		}
+	case tabSecurity:
+		if r, ok := p.selectedSecurity(); ok && r.area != nil {
+			return confirmDelete(p.client, kindMotionArea, r.area.ID, r.area.Name)
+		}
 	}
 	return nil
 }
@@ -709,6 +766,8 @@ func (p *categoryPage) delegateToActiveTable(msg tea.Msg) tea.Cmd {
 		p.automations, cmd = p.automations.Update(msg)
 	case tabEntertainment:
 		p.entertainment, cmd = p.entertainment.Update(msg)
+	case tabSecurity:
+		p.security, cmd = p.security.Update(msg)
 	}
 	return cmd
 }
@@ -742,6 +801,11 @@ func (p *categoryPage) View() string {
 		if note := p.entertainmentNote(); note != "" {
 			b.WriteString("\n" + helpStyle.Render(note))
 		}
+	case tabSecurity:
+		b.WriteString(p.security.View())
+		if note := p.securityNote(); note != "" {
+			b.WriteString("\n" + helpStyle.Render(note))
+		}
 	}
 
 	if p.message != "" {
@@ -762,6 +826,8 @@ func (p *categoryPage) helpLine() string {
 		return "↑/↓ select · enter detail · i info · space on/off · n new · d delete"
 	case tabEntertainment:
 		return "↑/↓ select · enter detail · i info · n new area · d delete"
+	case tabSecurity:
+		return "↑/↓ select · enter detail · i info · space enable/disable · n new area · d delete"
 	}
 	var b strings.Builder
 	b.WriteString("↑/↓ select · enter detail · i info · space ")

@@ -31,6 +31,11 @@ const (
 	sensorGroupedLightLevel
 	sensorBellButton
 	sensorRotary
+	// Hue Secure area-motion services: shown in the Security category,
+	// not Sensors (see buildAreaMotionRows), but sharing sensorRow so the
+	// same enable/sensitivity commands and detail page serve them.
+	sensorSecurityArea
+	sensorConvenienceArea
 )
 
 func (k sensorKind) label() string {
@@ -57,6 +62,10 @@ func (k sensorKind) label() string {
 		return "Doorbell"
 	case sensorRotary:
 		return "Dial"
+	case sensorSecurityArea:
+		return "Security"
+	case sensorConvenienceArea:
+		return "Convenience"
 	default:
 		return ""
 	}
@@ -67,7 +76,8 @@ func (k sensorKind) label() string {
 func (k sensorKind) toggleable() bool {
 	switch k {
 	case sensorMotion, sensorTemperature, sensorLightLevel, sensorContact,
-		sensorCameraMotion, sensorGroupedMotion, sensorGroupedLightLevel:
+		sensorCameraMotion, sensorGroupedMotion, sensorGroupedLightLevel,
+		sensorSecurityArea, sensorConvenienceArea:
 		return true
 	default:
 		return false
@@ -338,6 +348,10 @@ func setSensorEnabledCmd(client *huesdk.Client, kind sensorKind, id string, enab
 			_, err = client.UpdateGroupedMotion(ctx, id, on)
 		case sensorGroupedLightLevel:
 			_, err = client.UpdateGroupedLightLevel(ctx, id, on)
+		case sensorSecurityArea:
+			_, err = client.UpdateSecurityAreaMotion(ctx, id, huesdk.SecurityAreaMotionUpdate{Enabled: &enabled})
+		case sensorConvenienceArea:
+			_, err = client.UpdateConvenienceAreaMotion(ctx, id, huesdk.ConvenienceAreaMotionUpdate{Enabled: &enabled})
 		default:
 			err = fmt.Errorf("%s sensors can't be enabled or disabled", strings.ToLower(kind.label()))
 		}
@@ -355,6 +369,10 @@ func setSensitivityCmd(client *huesdk.Client, kind sensorKind, id string, level 
 			_, err = client.UpdateMotionSensor(ctx, id, huesdk.MotionUpdate{Sensitivity: upd})
 		case sensorCameraMotion:
 			_, err = client.UpdateCameraMotion(ctx, id, huesdk.CameraMotionUpdate{Sensitivity: upd})
+		case sensorSecurityArea:
+			_, err = client.UpdateSecurityAreaMotion(ctx, id, huesdk.SecurityAreaMotionUpdate{Sensitivity: upd})
+		case sensorConvenienceArea:
+			_, err = client.UpdateConvenienceAreaMotion(ctx, id, huesdk.ConvenienceAreaMotionUpdate{Sensitivity: upd})
 		default:
 			err = fmt.Errorf("%s sensors have no sensitivity setting", strings.ToLower(kind.label()))
 		}
@@ -386,6 +404,22 @@ func applySensorUpdate(snap *snapshot, msg sensorUpdatedMsg) {
 	case sensorCameraMotion:
 		for i := range snap.cameraMotions {
 			c := &snap.cameraMotions[i]
+			setEnabled(c.ID == msg.id, &c.Enabled)
+			if c.ID == msg.id && msg.sensitivity != nil {
+				c.Sensitivity = withSensitivity(c.Sensitivity, *msg.sensitivity)
+			}
+		}
+	case sensorSecurityArea:
+		for i := range snap.securityAreas {
+			s := &snap.securityAreas[i]
+			setEnabled(s.ID == msg.id, &s.Enabled)
+			if s.ID == msg.id && msg.sensitivity != nil {
+				s.Sensitivity = withSensitivity(s.Sensitivity, *msg.sensitivity)
+			}
+		}
+	case sensorConvenienceArea:
+		for i := range snap.convenienceAreas {
+			c := &snap.convenienceAreas[i]
 			setEnabled(c.ID == msg.id, &c.Enabled)
 			if c.ID == msg.id && msg.sensitivity != nil {
 				c.Sensitivity = withSensitivity(c.Sensitivity, *msg.sensitivity)
@@ -423,23 +457,25 @@ func applySensorUpdate(snap *snapshot, msg sensorUpdatedMsg) {
 // 0..SensitivityMax, committing each step immediately, the same as
 // lightDetailPage's brightness.
 type sensorDetailPage struct {
-	client *huesdk.Client
-	row    sensorRow
+	client  *huesdk.Client
+	row     sensorRow
+	section string                     // title prefix: the category it was opened from
+	rows    func(snapshot) []sensorRow // rebuilds the category's rows from a snapshot
 
 	busy    bool
 	message string
 }
 
 func newSensorDetailPage(client *huesdk.Client, row sensorRow) *sensorDetailPage {
-	return &sensorDetailPage{client: client, row: row}
+	return &sensorDetailPage{client: client, row: row, section: "Sensors", rows: buildSensorRows}
 }
 
-func (p *sensorDetailPage) Title() string { return "Sensors › " + p.row.name }
+func (p *sensorDetailPage) Title() string { return p.section + " › " + p.row.name }
 
 func (p *sensorDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 	switch msg := msg.(type) {
 	case snapshotLoadedMsg:
-		for _, r := range buildSensorRows(msg.snap) {
+		for _, r := range p.rows(msg.snap) {
 			if r.kind == p.row.kind && r.id == p.row.id {
 				p.row = r
 			}
@@ -571,6 +607,38 @@ func mergeSensorEvent(snap *snapshot, res huesdk.ResourceEvent) {
 					m.Sensitivity = delta.Sensitivity
 				}
 				setEnabled(&m.Enabled)
+			}
+		}
+	case "security_area_motion":
+		var delta huesdk.SecurityAreaMotion
+		if res.Decode(&delta) != nil {
+			return
+		}
+		for i := range snap.securityAreas {
+			if s := &snap.securityAreas[i]; s.ID == res.ID {
+				if delta.Motion.Report != nil {
+					s.Motion.Report = delta.Motion.Report
+				}
+				if delta.Sensitivity != nil {
+					s.Sensitivity = delta.Sensitivity
+				}
+				setEnabled(&s.Enabled)
+			}
+		}
+	case "convenience_area_motion":
+		var delta huesdk.ConvenienceAreaMotion
+		if res.Decode(&delta) != nil {
+			return
+		}
+		for i := range snap.convenienceAreas {
+			if c := &snap.convenienceAreas[i]; c.ID == res.ID {
+				if delta.Motion.Report != nil {
+					c.Motion.Report = delta.Motion.Report
+				}
+				if delta.Sensitivity != nil {
+					c.Sensitivity = delta.Sensitivity
+				}
+				setEnabled(&c.Enabled)
 			}
 		}
 	case "camera_motion":

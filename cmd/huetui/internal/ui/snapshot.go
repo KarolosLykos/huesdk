@@ -44,6 +44,10 @@ type snapshot struct {
 	smartScenes          []huesdk.SmartScene
 	entertainmentConfigs []huesdk.EntertainmentConfiguration
 	entertainments       []huesdk.Entertainment
+	motionAreas          []huesdk.MotionAreaConfiguration
+	motionCandidates     []huesdk.MotionAreaCandidate
+	securityAreas        []huesdk.SecurityAreaMotion
+	convenienceAreas     []huesdk.ConvenienceAreaMotion
 
 	unavailable map[string]error // keyed by CLIP v2 resource type
 }
@@ -168,6 +172,22 @@ func fetchExtras(ctx context.Context, client *huesdk.Client, snap *snapshot) {
 		return
 	})
 	extra("entertainment", func() (err error) { snap.entertainments, err = client.GetEntertainments(ctx); return })
+	extra("motion_area_configuration", func() (err error) {
+		snap.motionAreas, err = client.GetMotionAreaConfigurations(ctx)
+		return
+	})
+	extra("motion_area_candidate", func() (err error) {
+		snap.motionCandidates, err = client.GetMotionAreaCandidates(ctx)
+		return
+	})
+	extra("security_area_motion", func() (err error) {
+		snap.securityAreas, err = client.GetSecurityAreaMotions(ctx)
+		return
+	})
+	extra("convenience_area_motion", func() (err error) {
+		snap.convenienceAreas, err = client.GetConvenienceAreaMotions(ctx)
+		return
+	})
 	extra("zigbee_connectivity", func() (err error) { snap.zigbeeConns, err = client.GetZigbeeConnectivities(ctx); return })
 }
 

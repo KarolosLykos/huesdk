@@ -201,6 +201,15 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 		d.logSceneCreated(msg)
 		return d.refreshAfterCreate(msg.err, d.updateTop(msg))
 
+	case motionAreaSavedMsg:
+		d.logMotionAreaSaved(msg)
+		if msg.id == "" {
+			return d.refreshAfterCreate(msg.err, d.updateTop(msg))
+		}
+		applyMotionAreaSaved(&d.snap, msg)
+		d.resyncStack()
+		return d.updateTop(msg)
+
 	case entertainmentSavedMsg:
 		d.logEntertainmentSaved(msg)
 		if msg.id == "" {
@@ -449,6 +458,32 @@ func (d *dashboard) logSceneCreated(msg sceneCreatedMsg) {
 	d.log.appendf("you", "created scene %s", msg.name)
 }
 
+func (d *dashboard) logMotionAreaSaved(msg motionAreaSavedMsg) {
+	name := msg.name
+	for _, a := range d.snap.motionAreas {
+		if msg.id != "" && a.ID == msg.id {
+			name = a.Name
+		}
+	}
+	u := msg.update
+	switch {
+	case msg.err != nil:
+		d.log.appendf("you", "save motion area %s failed: %s", name, msg.err)
+	case msg.id == "":
+		d.log.appendf("you", "created motion area %s", name)
+	case u.Name != nil:
+		d.log.appendf("you", "renamed motion area %s to %s", name, *u.Name)
+	case u.Enabled != nil && *u.Enabled:
+		d.log.appendf("you", "enabled motion area %s", name)
+	case u.Enabled != nil:
+		d.log.appendf("you", "disabled motion area %s", name)
+	case u.Group != nil:
+		d.log.appendf("you", "moved motion area %s to %s", name, ownerNames(d.snap)(*u.Group))
+	default:
+		d.log.appendf("you", "updated the cameras in motion area %s", name)
+	}
+}
+
 func (d *dashboard) logEntertainmentSaved(msg entertainmentSavedMsg) {
 	name := msg.name
 	for _, c := range d.snap.entertainmentConfigs {
@@ -577,7 +612,7 @@ func (d *dashboard) logSensorUpdated(msg sensorUpdatedMsg) {
 }
 
 func (d *dashboard) sensorName(id string) string {
-	for _, r := range buildSensorRows(d.snap) {
+	for _, r := range append(buildSensorRows(d.snap), buildAreaMotionRows(d.snap)...) {
 		if r.id == id {
 			return r.name + " (" + strings.ToLower(r.kind.label()) + ")"
 		}
@@ -823,6 +858,8 @@ func (d *dashboard) applyEvent(ev huesdk.Event) {
 			mergeAutomationEvent(&d.snap, res)
 		case "entertainment_configuration":
 			mergeEntertainmentEvent(&d.snap, res)
+		case "motion_area_configuration":
+			mergeMotionAreaEvent(&d.snap, res)
 		default:
 			mergeSensorEvent(&d.snap, res)
 		}
