@@ -32,6 +32,10 @@ func (k groupKind) singular() string {
 	return "room"
 }
 
+// groupHeaderRows is the State/Brightness lines and the blank line
+// groupDetailPage shows above its member table.
+const groupHeaderRows = 3
+
 // groupDetailPage shows one room or zone: its aggregate on/off+brightness
 // (toggled in bulk via its grouped_light), and a nested list of its
 // member lights, each selectable into its own lightDetailPage.
@@ -67,7 +71,7 @@ func newGroupDetailPage(client *huesdk.Client, kind groupKind, info groupInfo, m
 		p.dimming = gl.Dimming
 	}
 	p.membersTbl.SetLights(members, nil, map[string]bool{})
-	p.membersTbl.Resize(width, height)
+	p.membersTbl.Resize(width, height-groupHeaderRows)
 	return p
 }
 
@@ -78,7 +82,7 @@ func (p *groupDetailPage) Title() string {
 func (p *groupDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
-		p.membersTbl.Resize(msg.Width, msg.Height)
+		p.membersTbl.Resize(msg.Width, msg.Height-groupHeaderRows)
 		return p, nil
 
 	case groupToggledMsg:

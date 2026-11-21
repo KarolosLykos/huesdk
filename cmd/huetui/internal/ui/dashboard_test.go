@@ -228,3 +228,19 @@ func TestBridgeOverviewFitsAtMinimumSize(t *testing.T) {
 		}
 	}
 }
+
+// TestCategoryMessageVisible guards the room a category page leaves
+// under its table for a status message: a full table used to push the
+// message out of the pane, so "toggle failed" and the like never showed.
+func TestCategoryMessageVisible(t *testing.T) {
+	for _, h := range []int{minDashboardHeight, 40} {
+		d := newDashboard(nil, "addr", snapshot{}, minDashboardWidth, h)
+		d.sidebar.cursor = int(sidebarLights)
+		d.syncCategoryFromSidebar()
+		d.Update(lightToggledMsg{id: "x", err: errors.New("boom")})
+		out := d.View()
+		if !strings.Contains(out, "toggle failed: boom") || !strings.Contains(out, "space toggle") {
+			t.Errorf("height %d: message or help missing:\n%s", h, out)
+		}
+	}
+}

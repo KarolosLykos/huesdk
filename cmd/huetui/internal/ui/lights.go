@@ -44,7 +44,12 @@ const (
 	minNameWidth       = 12
 	cellPaddingPerCol  = 2 // table.Styles.Cell has Padding(0, 1)
 	frameOverhead      = 6 // frame()'s border(2) + horizontal padding(4)
-	chromeRows         = 10
+	// chromeRows is the part of a page's height a full-height table
+	// can't use: the pane's frame and title (pageChromeRows, 8), the
+	// blank line and help line under the table (2), and room for a
+	// status message above the help (2) -- without that reserve, a
+	// message pushed past the pane and keepLastLine dropped it.
+	chromeRows = 12
 )
 
 func standardTableStyles() table.Styles {
