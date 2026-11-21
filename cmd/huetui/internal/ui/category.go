@@ -437,6 +437,10 @@ func (p *categoryPage) openDetail() tea.Cmd {
 			s := p.snap.scenes[i]
 			return push(newSceneDetailPage(p.client, s, p.snap.lights, p.groupMembers(s.Group)))
 		}
+	case tabDevices:
+		if i := p.devices.Cursor(); i >= 0 && i < len(p.snap.devices) {
+			return push(newDeviceDetailPage(p.client, p.snap.devices[i], p.snap))
+		}
 	case tabSensors:
 		if r, ok := p.selectedSensor(); ok {
 			if r.adjustable() {
@@ -470,7 +474,7 @@ func (p *categoryPage) openInfo() tea.Cmd {
 		}
 	case tabDevices:
 		if i := p.devices.Cursor(); i >= 0 && i < len(p.snap.devices) {
-			return openDeviceInfo(p.client, p.snap.devices[i])
+			return openDeviceInfo(p.client, p.snap.devices[i], p.snap)
 		}
 	case tabSensors:
 		if r, ok := p.selectedSensor(); ok {
@@ -629,7 +633,7 @@ func (p *categoryPage) View() string {
 func (p *categoryPage) helpLine() string {
 	switch p.active {
 	case tabDevices:
-		return "↑/↓ select · i info · space identify · d delete"
+		return "↑/↓ select · enter detail · i info · space identify · d delete"
 	case tabSensors:
 		return "↑/↓ select · enter detail · i info · space enable/disable"
 	}

@@ -90,7 +90,7 @@ func TestBatteryText(t *testing.T) {
 
 func TestOpenDeviceInfo_NoStatusServicesSkipsFetch(t *testing.T) {
 	dev := huesdk.Device{ID: "d1", Metadata: huesdk.Metadata{Name: "Bridge"}}
-	msg := openDeviceInfo(nil, dev)()
+	msg := openDeviceInfo(nil, dev, snapshot{})()
 	pm, ok := msg.(pushMsg)
 	if !ok {
 		t.Fatalf("openDeviceInfo() msg = %T, want pushMsg", msg)

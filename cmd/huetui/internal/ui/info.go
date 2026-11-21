@@ -146,7 +146,7 @@ func fetchLightDeviceInfoCmd(client *huesdk.Client, deviceID string) tea.Cmd {
 // device's own device_power/device_software_update services rather than
 // on the Device resource itself. Devices with neither service (e.g. a
 // mains-powered bridge) get no extra fetch at all.
-func openDeviceInfo(client *huesdk.Client, dev huesdk.Device) tea.Cmd {
+func openDeviceInfo(client *huesdk.Client, dev huesdk.Device, snap snapshot) tea.Cmd {
 	fields := [][2]string{
 		{"ID", dev.ID},
 		{"Product", valueOr(dev.ProductData.ProductName, "—")},
@@ -155,6 +155,13 @@ func openDeviceInfo(client *huesdk.Client, dev huesdk.Device) tea.Cmd {
 		{"Software", valueOr(dev.ProductData.SoftwareVersion, "—")},
 		{"Archetype", valueOr(dev.Metadata.Archetype, "—")},
 		{"Services", serviceSummary(dev.Services)},
+	}
+	if id := serviceID(dev.Services, "zigbee_connectivity"); id != "" {
+		for _, z := range snap.zigbeeConns {
+			if z.ID == id {
+				fields = append(fields, [2]string{"Zigbee", zigbeeText(z)})
+			}
+		}
 	}
 	p := &infoPage{title: "Devices › " + dev.Metadata.Name + " (info)", fields: fields}
 
@@ -186,6 +193,16 @@ func fetchDeviceStatusCmd(client *huesdk.Client, powerID, updateID string) tea.C
 		}
 		return infoLoadedMsg{fields: fields}
 	}
+}
+
+// zigbeeText summarizes a Zigbee radio's state, e.g. "connected
+// (00:17:88:01:0b:aa:bb:cc)".
+func zigbeeText(z huesdk.ZigbeeConnectivity) string {
+	s := humanize(z.Status)
+	if z.MACAddress != "" {
+		s += " (" + z.MACAddress + ")"
+	}
+	return s
 }
 
 func batteryText(power *huesdk.DevicePower) string {

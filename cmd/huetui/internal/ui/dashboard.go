@@ -191,6 +191,12 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 		d.logSceneCreated(msg)
 		return d.refreshAfterCreate(msg.err, d.updateTop(msg))
 
+	case deviceUpdatedMsg:
+		d.logDeviceUpdated(msg)
+		applyDeviceUpdate(&d.snap, msg)
+		d.resyncStack()
+		return d.updateTop(msg)
+
 	case deviceIdentifiedMsg:
 		d.logDeviceIdentified(msg)
 		return d.updateTop(msg)
@@ -394,13 +400,35 @@ func (d *dashboard) logSceneCreated(msg sceneCreatedMsg) {
 	d.log.appendf("you", "created scene %s", msg.name)
 }
 
-func (d *dashboard) logDeviceIdentified(msg deviceIdentifiedMsg) {
-	name := msg.id
+func (d *dashboard) logDeviceUpdated(msg deviceUpdatedMsg) {
+	name := d.deviceName(msg.deviceID)
+	if msg.err != nil {
+		d.log.appendf("you", "change %s %s failed: %s", name, msg.field, msg.err)
+		return
+	}
+	switch msg.field {
+	case fieldName:
+		d.log.appendf("you", "renamed device %s to %s", name, msg.value)
+	case fieldMute:
+		d.log.appendf("you", "set %s to %s", name, msg.value)
+	case fieldChime, fieldAlarm:
+		d.log.appendf("you", "played %s %s on %s", msg.field, humanize(msg.value), name)
+	default:
+		d.log.appendf("you", "set %s %s to %s", name, msg.field, humanize(msg.value))
+	}
+}
+
+func (d *dashboard) deviceName(id string) string {
 	for _, dev := range d.snap.devices {
-		if dev.ID == msg.id {
-			name = dev.Metadata.Name
+		if dev.ID == id {
+			return dev.Metadata.Name
 		}
 	}
+	return id
+}
+
+func (d *dashboard) logDeviceIdentified(msg deviceIdentifiedMsg) {
+	name := d.deviceName(msg.id)
 	if msg.err != nil {
 		d.log.appendf("you", "identify %s failed: %s", name, msg.err)
 		return

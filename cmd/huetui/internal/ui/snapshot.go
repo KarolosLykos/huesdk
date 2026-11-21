@@ -34,6 +34,10 @@ type snapshot struct {
 	groupedLightLevels []huesdk.GroupedLightLevel
 	bellButtons        []huesdk.BellButton
 	relativeRotaries   []huesdk.RelativeRotary
+	speakers           []huesdk.Speaker
+	switchInputs       []huesdk.SwitchInputConfiguration
+	powerOutputs       []huesdk.PowerOutputConfiguration
+	zigbeeConns        []huesdk.ZigbeeConnectivity
 
 	unavailable map[string]error // keyed by CLIP v2 resource type
 }
@@ -137,6 +141,16 @@ func fetchExtras(ctx context.Context, client *huesdk.Client, snap *snapshot) {
 	extra("grouped_light_level", func() (err error) { snap.groupedLightLevels, err = client.GetGroupedLightLevels(ctx); return })
 	extra("bell_button", func() (err error) { snap.bellButtons, err = client.GetBellButtons(ctx); return })
 	extra("relative_rotary", func() (err error) { snap.relativeRotaries, err = client.GetRelativeRotaries(ctx); return })
+	extra("speaker", func() (err error) { snap.speakers, err = client.GetSpeakers(ctx); return })
+	extra("switch_input_configuration", func() (err error) {
+		snap.switchInputs, err = client.GetSwitchInputConfigurations(ctx)
+		return
+	})
+	extra("power_output_configuration", func() (err error) {
+		snap.powerOutputs, err = client.GetPowerOutputConfigurations(ctx)
+		return
+	})
+	extra("zigbee_connectivity", func() (err error) { snap.zigbeeConns, err = client.GetZigbeeConnectivities(ctx); return })
 }
 
 // unavailableNote lists which of rtypes couldn't be fetched (see
