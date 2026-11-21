@@ -140,6 +140,8 @@ Confirmed working on a real bridge:
 - [x] Devices, with lights and a dimmer switch
 - [x] Automations
 - [x] Smart scenes: create with a clock start time, delete
+- [x] Entertainment areas: create, rename, change type, change lights,
+      move a light's position, delete
 
 Not yet tested on real hardware:
 
@@ -174,9 +176,6 @@ Not yet tested on real hardware:
 
 **Lights and the bridge**
 
-- [ ] Entertainment areas: create, rename, change type, change lights,
-      move a light's position, delete (needs entertainment-capable color
-      lights)
 - [ ] Smart scenes: sunset start times, editing an existing schedule,
       start/stop
 - [ ] Automations: create from a bridge script, edit the configuration,
