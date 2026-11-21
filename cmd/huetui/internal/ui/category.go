@@ -428,7 +428,10 @@ func (p *categoryPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 		case tabScenes:
 			return p, push(newSceneCreatePage(p.client, sceneGroupChoices(p.snap, p.roomMembers, p.zoneMembers)))
 		case tabAutomations:
-			return p, push(newSmartSceneCreatePage(p.client, smartSceneGroups(p.snap)))
+			return p, push(&choicePage{title: "Automations › New", choices: []choice{
+				{"Smart scene: a weekly schedule of scenes for a room or zone", push(newSmartSceneCreatePage(p.client, smartSceneGroups(p.snap)))},
+				{"Automation: a configured bridge script (wake up, timers, ...)", push(newAutomationCreatePage(p.client, automationScripts(p.snap)))},
+			}})
 		}
 		return p, nil
 	case "d":
@@ -701,7 +704,7 @@ func (p *categoryPage) helpLine() string {
 	case tabSensors:
 		return "↑/↓ select · enter detail · i info · space enable/disable"
 	case tabAutomations:
-		return "↑/↓ select · enter detail · i info · space on/off · n new smart scene · d delete"
+		return "↑/↓ select · enter detail · i info · space on/off · n new · d delete"
 	}
 	var b strings.Builder
 	b.WriteString("↑/↓ select · enter detail · i info · space ")

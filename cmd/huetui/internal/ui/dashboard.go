@@ -201,6 +201,15 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 		d.logSceneCreated(msg)
 		return d.refreshAfterCreate(msg.err, d.updateTop(msg))
 
+	case automationSavedMsg:
+		d.logAutomationSaved(msg)
+		if msg.id == "" {
+			return d.refreshAfterCreate(msg.err, d.updateTop(msg))
+		}
+		applyAutomationSaved(&d.snap, msg)
+		d.resyncStack()
+		return d.updateTop(msg)
+
 	case smartSceneSavedMsg:
 		d.logSmartSceneSaved(msg)
 		if msg.id == "" {
@@ -429,6 +438,17 @@ func (d *dashboard) logSceneCreated(msg sceneCreatedMsg) {
 		return
 	}
 	d.log.appendf("you", "created scene %s", msg.name)
+}
+
+func (d *dashboard) logAutomationSaved(msg automationSavedMsg) {
+	switch {
+	case msg.err != nil:
+		d.log.appendf("you", "save automation %s failed: %s", msg.name, msg.err)
+	case msg.id == "":
+		d.log.appendf("you", "created automation %s", msg.name)
+	default:
+		d.log.appendf("you", "updated the configuration of automation %s", msg.name)
+	}
 }
 
 func (d *dashboard) logSmartSceneSaved(msg smartSceneSavedMsg) {

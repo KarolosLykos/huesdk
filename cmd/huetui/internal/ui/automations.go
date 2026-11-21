@@ -397,7 +397,7 @@ func (p *automationDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 			if p.row.kind == automationSmartScene {
 				return p, openScheduleEditor(p.client, p.snap, p.row.id)
 			}
-			return p, nil
+			return p, openConfigEditor(p.client, p.snap, p.row.id)
 		case "r":
 			p.renaming = true
 			p.message = ""
@@ -456,5 +456,5 @@ func (p *automationDetailPage) helpLine() string {
 	if p.row.kind == automationSmartScene {
 		return "space start/stop · e edit schedule · r rename · esc back"
 	}
-	return "space enable/disable · r rename · esc back"
+	return "space enable/disable · e edit configuration · r rename · esc back"
 }
