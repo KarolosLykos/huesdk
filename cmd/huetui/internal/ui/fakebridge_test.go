@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -58,3 +59,5 @@ func (fb *fakeBridge) last(t *testing.T) fakeRequest {
 	}
 	return fb.requests[len(fb.requests)-1]
 }
+
+func typeName(v any) string { return fmt.Sprintf("%T", v) }

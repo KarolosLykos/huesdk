@@ -65,6 +65,7 @@ const (
 	tabAutomations
 	tabEntertainment
 	tabSecurity
+	tabSystem
 	tabCount
 )
 
@@ -88,6 +89,8 @@ func (k tabKind) label() string {
 		return "Entertainment"
 	case tabSecurity:
 		return "Security"
+	case tabSystem:
+		return "System"
 	default:
 		return ""
 	}
@@ -113,6 +116,7 @@ type categoryPage struct {
 	sensorRows    []sensorRow
 	autoRows      []automationRow
 	securityRows  []securityRow
+	systemRows    []systemRow
 
 	active         tabKind
 	rooms          simpleTable
@@ -124,6 +128,7 @@ type categoryPage struct {
 	automations    simpleTable
 	entertainment  simpleTable
 	security       simpleTable
+	system         simpleTable
 	togglingLights map[string]bool
 
 	width, height int
@@ -173,6 +178,10 @@ func newCategoryPage(client *huesdk.Client, snap snapshot, width, height int) *c
 			table.Column{Title: "Status", Width: colReadingWidth},
 			table.Column{Title: "Enabled", Width: colEnabledWidth},
 		),
+		system: newSimpleTable("Name",
+			table.Column{Title: "Kind", Width: 16},
+			table.Column{Title: "Status", Width: 28},
+		),
 		togglingLights: map[string]bool{},
 	}
 	p.setSnapshot(snap)
@@ -215,6 +224,14 @@ func (p *categoryPage) setSnapshot(snap snapshot) {
 	p.securityRows = buildSecurityRows(snap)
 	p.security.SetRows(securityTableRows(snap, p.securityRows))
 	p.resizeWithNote(&p.security, p.securityNote())
+	p.systemRows = buildSystemRows(snap)
+	p.system.SetRows(systemTableRows(p.systemRows))
+	p.resizeWithNote(&p.system, p.systemNote())
+}
+
+func (p *categoryPage) systemNote() string {
+	return unavailableNote(p.snap, "geolocation", "homekit", "matter", "matter_fabric", "wifi_connectivity",
+		"zigbee_connectivity", "zigbee_device_discovery", "geofence_client", "service_group")
 }
 
 func (p *categoryPage) securityNote() string {
@@ -366,6 +383,7 @@ func (p *categoryPage) Resize(width, height int) {
 	p.resizeAutomations()
 	p.resizeWithNote(&p.entertainment, p.entertainmentNote())
 	p.resizeWithNote(&p.security, p.securityNote())
+	p.resizeWithNote(&p.system, p.systemNote())
 }
 
 func (p *categoryPage) Update(msg tea.Msg) (page, tea.Cmd) {
@@ -475,6 +493,11 @@ func (p *categoryPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 			return p, push(newEntertainmentCreatePage(p.client, renderers(p.snap)))
 		case tabSecurity:
 			return p, push(newMotionAreaCreatePage(p.client, p.snap))
+		case tabSystem:
+			return p, push(&choicePage{title: "System › New", choices: []choice{
+				{"Geofence client: a phone whose presence automations react to", push(newGeofencePage(p.client, "", ""))},
+				{"Service group: sensors combined into one reading", push(newServiceGroupPage(p.client, p.snap, nil))},
+			}})
 		case tabAutomations:
 			return p, push(&choicePage{title: "Automations › New", choices: []choice{
 				{"Smart scene: a weekly schedule of scenes for a room or zone", push(newSmartSceneCreatePage(p.client, smartSceneGroups(p.snap)))},
@@ -527,6 +550,22 @@ func (p *categoryPage) openDetail() tea.Cmd {
 	case tabEntertainment:
 		if c, ok := p.selectedEntertainment(); ok {
 			return push(newEntertainmentDetailPage(p.client, p.snap, c))
+		}
+	case tabSystem:
+		if r, ok := p.selectedSystem(); ok {
+			switch r.kind {
+			case sysGeolocation:
+				return push(newGeolocationPage(p.client, r.id))
+			case sysGeofence:
+				return push(newGeofencePage(p.client, r.id, r.name))
+			case sysServiceGroup:
+				for i := range p.snap.serviceGroups {
+					if p.snap.serviceGroups[i].ID == r.id {
+						return push(newServiceGroupPage(p.client, p.snap, &p.snap.serviceGroups[i]))
+					}
+				}
+			}
+			return openSystemInfo(r)
 		}
 	case tabSecurity:
 		if r, ok := p.selectedSecurity(); ok {
@@ -591,6 +630,10 @@ func (p *categoryPage) openInfo() tea.Cmd {
 		if r, ok := p.selectedSecurity(); ok {
 			return openSecurityInfo(p.snap, r)
 		}
+	case tabSystem:
+		if r, ok := p.selectedSystem(); ok {
+			return openSystemInfo(r)
+		}
 	}
 	return nil
 }
@@ -639,6 +682,14 @@ func (p *categoryPage) quickAction() tea.Cmd {
 		}
 	}
 	return nil
+}
+
+func (p *categoryPage) selectedSystem() (systemRow, bool) {
+	i := p.system.Cursor()
+	if i < 0 || i >= len(p.systemRows) {
+		return systemRow{}, false
+	}
+	return p.systemRows[i], true
 }
 
 func (p *categoryPage) selectedSecurity() (securityRow, bool) {
@@ -716,6 +767,15 @@ func (p *categoryPage) confirmDeleteSelected() tea.Cmd {
 		if r, ok := p.selectedSecurity(); ok && r.area != nil {
 			return confirmDelete(p.client, kindMotionArea, r.area.ID, r.area.Name)
 		}
+	case tabSystem:
+		if r, ok := p.selectedSystem(); ok {
+			switch r.kind {
+			case sysGeofence:
+				return confirmDelete(p.client, kindGeofence, r.id, r.name)
+			case sysServiceGroup:
+				return confirmDelete(p.client, kindServiceGroup, r.id, r.name)
+			}
+		}
 	}
 	return nil
 }
@@ -768,6 +828,8 @@ func (p *categoryPage) delegateToActiveTable(msg tea.Msg) tea.Cmd {
 		p.entertainment, cmd = p.entertainment.Update(msg)
 	case tabSecurity:
 		p.security, cmd = p.security.Update(msg)
+	case tabSystem:
+		p.system, cmd = p.system.Update(msg)
 	}
 	return cmd
 }
@@ -806,6 +868,11 @@ func (p *categoryPage) View() string {
 		if note := p.securityNote(); note != "" {
 			b.WriteString("\n" + helpStyle.Render(note))
 		}
+	case tabSystem:
+		b.WriteString(p.system.View())
+		if note := p.systemNote(); note != "" {
+			b.WriteString("\n" + helpStyle.Render(note))
+		}
 	}
 
 	if p.message != "" {
@@ -828,6 +895,8 @@ func (p *categoryPage) helpLine() string {
 		return "↑/↓ select · enter detail · i info · n new area · d delete"
 	case tabSecurity:
 		return "↑/↓ select · enter detail · i info · space on/off · n new area · d delete"
+	case tabSystem:
+		return "↑/↓ select · enter edit · i info · n new client/group · d delete"
 	}
 	var b strings.Builder
 	b.WriteString("↑/↓ select · enter detail · i info · space ")

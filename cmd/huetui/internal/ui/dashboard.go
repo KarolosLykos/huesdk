@@ -202,6 +202,15 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 		d.logSceneCreated(msg)
 		return d.refreshAfterCreate(msg.err, d.updateTop(msg))
 
+	case systemSavedMsg:
+		d.logSystemSaved(msg)
+		if msg.id == "" {
+			return d.refreshAfterCreate(msg.err, d.updateTop(msg))
+		}
+		applySystemSaved(&d.snap, msg)
+		d.resyncStack()
+		return d.updateTop(msg)
+
 	case motionAreaSavedMsg:
 		d.logMotionAreaSaved(msg)
 		if msg.id == "" {
@@ -457,6 +466,32 @@ func (d *dashboard) logSceneCreated(msg sceneCreatedMsg) {
 		return
 	}
 	d.log.appendf("you", "created scene %s", msg.name)
+}
+
+func (d *dashboard) logSystemSaved(msg systemSavedMsg) {
+	name := msg.name
+	for _, r := range buildSystemRows(d.snap) {
+		if msg.id != "" && r.id == msg.id {
+			name = r.name
+		}
+	}
+	kind := strings.ToLower(msg.kind.label())
+	switch {
+	case msg.err != nil:
+		d.log.appendf("you", "save %s %s failed: %s", kind, name, msg.err)
+	case msg.kind == sysGeolocation:
+		d.log.appendf("you", "set the bridge's location")
+	case msg.id == "":
+		d.log.appendf("you", "created %s %s", kind, name)
+	case msg.atHome != nil && *msg.atHome:
+		d.log.appendf("you", "marked %s at home", name)
+	case msg.atHome != nil:
+		d.log.appendf("you", "marked %s away", name)
+	case msg.name != "" && msg.name != name:
+		d.log.appendf("you", "renamed %s %s to %s", kind, name, msg.name)
+	default:
+		d.log.appendf("you", "updated %s %s", kind, name)
+	}
 }
 
 func (d *dashboard) logMotionAreaSaved(msg motionAreaSavedMsg) {

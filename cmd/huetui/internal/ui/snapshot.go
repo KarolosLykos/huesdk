@@ -48,6 +48,14 @@ type snapshot struct {
 	motionCandidates     []huesdk.MotionAreaCandidate
 	securityAreas        []huesdk.SecurityAreaMotion
 	convenienceAreas     []huesdk.ConvenienceAreaMotion
+	geolocations         []huesdk.Geolocation
+	homekits             []huesdk.Homekit
+	matters              []huesdk.Matter
+	matterFabrics        []huesdk.MatterFabric
+	wifiConns            []huesdk.WifiConnectivity
+	zigbeeDiscoveries    []huesdk.ZigbeeDeviceDiscovery
+	geofenceClients      []huesdk.GeofenceClient
+	serviceGroups        []huesdk.ServiceGroup
 
 	unavailable map[string]error // keyed by CLIP v2 resource type
 }
@@ -188,6 +196,17 @@ func fetchExtras(ctx context.Context, client *huesdk.Client, snap *snapshot) {
 		snap.convenienceAreas, err = client.GetConvenienceAreaMotions(ctx)
 		return
 	})
+	extra("geolocation", func() (err error) { snap.geolocations, err = client.GetGeolocations(ctx); return })
+	extra("homekit", func() (err error) { snap.homekits, err = client.GetHomekits(ctx); return })
+	extra("matter", func() (err error) { snap.matters, err = client.GetMatters(ctx); return })
+	extra("matter_fabric", func() (err error) { snap.matterFabrics, err = client.GetMatterFabrics(ctx); return })
+	extra("wifi_connectivity", func() (err error) { snap.wifiConns, err = client.GetWifiConnectivities(ctx); return })
+	extra("zigbee_device_discovery", func() (err error) {
+		snap.zigbeeDiscoveries, err = client.GetZigbeeDeviceDiscoveries(ctx)
+		return
+	})
+	extra("geofence_client", func() (err error) { snap.geofenceClients, err = client.GetGeofenceClients(ctx); return })
+	extra("service_group", func() (err error) { snap.serviceGroups, err = client.GetServiceGroups(ctx); return })
 	extra("zigbee_connectivity", func() (err error) { snap.zigbeeConns, err = client.GetZigbeeConnectivities(ctx); return })
 }
 

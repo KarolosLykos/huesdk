@@ -59,6 +59,8 @@ const (
 	kindSmartScene    resourceKind = "smart scene"
 	kindEntertainment resourceKind = "entertainment area"
 	kindMotionArea    resourceKind = "motion area"
+	kindGeofence      resourceKind = "geofence client"
+	kindServiceGroup  resourceKind = "service group"
 )
 
 type resourceDeletedMsg struct {
@@ -89,6 +91,10 @@ func deleteResourceCmd(client *huesdk.Client, kind resourceKind, id, name string
 			_, err = client.DeleteEntertainmentConfiguration(ctx, id)
 		case kindMotionArea:
 			_, err = client.DeleteMotionAreaConfiguration(ctx, id)
+		case kindGeofence:
+			_, err = client.DeleteGeofenceClient(ctx, id)
+		case kindServiceGroup:
+			_, err = client.DeleteServiceGroup(ctx, id)
 		default:
 			err = fmt.Errorf("can't delete a %s", kind)
 		}
@@ -120,6 +126,10 @@ func removeDeleted(snap *snapshot, msg resourceDeletedMsg) {
 		snap.scenes = without(snap.scenes, func(s huesdk.Scene) bool { return s.ID == msg.id })
 	case kindAutomation:
 		snap.behaviorInstances = without(snap.behaviorInstances, func(b huesdk.BehaviorInstance) bool { return b.ID == msg.id })
+	case kindGeofence:
+		snap.geofenceClients = without(snap.geofenceClients, func(g huesdk.GeofenceClient) bool { return g.ID == msg.id })
+	case kindServiceGroup:
+		snap.serviceGroups = without(snap.serviceGroups, func(s huesdk.ServiceGroup) bool { return s.ID == msg.id })
 	case kindMotionArea:
 		snap.motionAreas = without(snap.motionAreas, func(a huesdk.MotionAreaConfiguration) bool { return a.ID == msg.id })
 	case kindEntertainment:

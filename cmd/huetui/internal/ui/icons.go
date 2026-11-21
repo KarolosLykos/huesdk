@@ -20,6 +20,7 @@ const (
 	iconAutomation    = "◷"
 	iconEntertainment = "◫"
 	iconSecurity      = "◬"
+	iconSystem        = "◩"
 
 	iconLightBulb      = "◎" // round bulb shapes: classic/sultan/candle/luster/vintage bulbs
 	iconLightStrip     = "▬" // hue_lightstrip and anything else with "strip" in its archetype
@@ -56,6 +57,8 @@ func (i sidebarItem) icon() string {
 		return iconEntertainment
 	case sidebarSecurity:
 		return iconSecurity
+	case sidebarSystem:
+		return iconSystem
 	default:
 		return ""
 	}

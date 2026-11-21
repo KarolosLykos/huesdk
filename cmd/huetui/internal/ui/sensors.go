@@ -124,7 +124,7 @@ func (r sensorRow) adjustable() bool {
 }
 
 // ownerNames resolves a sensor's owner -- a device for most kinds, a
-// room or zone for the grouped ones -- to a display name, since no
+// room, zone, or service group for the grouped ones -- to a display name, since no
 // sensor type carries a name of its own.
 func ownerNames(snap snapshot) func(huesdk.ResourceRef) string {
 	names := make(map[string]string, len(snap.devices)+len(snap.rooms)+len(snap.zones))
@@ -136,6 +136,9 @@ func ownerNames(snap snapshot) func(huesdk.ResourceRef) string {
 	}
 	for _, z := range snap.zones {
 		names[z.ID] = z.Metadata.Name
+	}
+	for _, g := range snap.serviceGroups {
+		names[g.ID] = g.Metadata.Name
 	}
 	return func(owner huesdk.ResourceRef) string {
 		return valueOr(names[owner.RID], owner.RID)
