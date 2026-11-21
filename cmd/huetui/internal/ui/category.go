@@ -370,8 +370,11 @@ func (p *categoryPage) handleGroupToggled(msg groupToggledMsg) tea.Cmd {
 func (p *categoryPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 	switch msg.String() {
 	case "n":
-		if p.active == tabRooms {
-			return p, push(newRoomCreatePage(p.client, p.unassigned))
+		switch p.active {
+		case tabRooms:
+			return p, push(newGroupCreatePage(p.client, groupRoom, p.unassigned))
+		case tabZones:
+			return p, push(newGroupCreatePage(p.client, groupZone, p.snap.lights))
 		}
 		return p, nil
 	case "d":
@@ -588,8 +591,11 @@ func (p *categoryPage) helpLine() string {
 	} else {
 		b.WriteString("toggle")
 	}
-	if p.active == tabRooms {
+	switch p.active {
+	case tabRooms:
 		b.WriteString(" · n new room")
+	case tabZones:
+		b.WriteString(" · n new zone")
 	}
 	if p.active != tabLights {
 		b.WriteString(" · d delete")

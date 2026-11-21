@@ -8,8 +8,9 @@ import (
 	"github.com/karoloslykos/huesdk"
 )
 
-// groupKind distinguishes a Room from a Zone for display purposes only
-// -- see groupInfo in tabs.go for why one page type serves both.
+// groupKind distinguishes a Room from a Zone, for display and for which
+// create call groupCreatePage makes
+// -- see groupInfo in category.go for why one page type serves both.
 type groupKind int
 
 const (

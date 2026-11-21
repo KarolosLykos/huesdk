@@ -176,9 +176,9 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 		d.logLightUpdated(msg)
 		return d.updateTop(msg)
 
-	case roomCreatedMsg:
-		d.logRoomCreated(msg)
-		return d.updateTop(msg)
+	case groupCreatedMsg:
+		d.logGroupCreated(msg)
+		return d.refreshAfterCreate(msg.err, d.updateTop(msg))
 
 	case resourceDeletedMsg:
 		d.logResourceDeleted(msg)
@@ -341,12 +341,22 @@ func (d *dashboard) logLightUpdated(msg lightUpdatedMsg) {
 	d.log.appendf("you", "updated %s", name)
 }
 
-func (d *dashboard) logRoomCreated(msg roomCreatedMsg) {
+func (d *dashboard) logGroupCreated(msg groupCreatedMsg) {
 	if msg.err != nil {
-		d.log.appendf("you", "create room failed: %s", msg.err)
+		d.log.appendf("you", "create %s %s failed: %s", msg.kind.singular(), msg.name, msg.err)
 		return
 	}
-	d.log.appendf("you", "created a new room")
+	d.log.appendf("you", "created %s %s", msg.kind.singular(), msg.name)
+}
+
+// refreshAfterCreate follows a successful create with a snapshot
+// refetch: a create response is only a ResourceRef, so there's nothing
+// to merge into d.snap locally the way deletes and updates do.
+func (d *dashboard) refreshAfterCreate(err error, cmd tea.Cmd) tea.Cmd {
+	if err != nil {
+		return cmd
+	}
+	return tea.Batch(cmd, fetchSnapshotCmd(d.client))
 }
 
 func (d *dashboard) logResourceDeleted(msg resourceDeletedMsg) {
