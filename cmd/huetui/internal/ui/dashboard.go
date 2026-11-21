@@ -815,21 +815,40 @@ func (d *dashboard) bridgeOverview() string {
 		}
 	}
 
-	row := func(label string, total, active int, activeLabel string) string {
-		return fmt.Sprintf("%-10s%-6d(%d %s)", label, total, active, activeLabel)
+	automationsOn := 0
+	for _, r := range buildAutomationRows(d.snap) {
+		if r.on {
+			automationsOn++
+		}
 	}
 
-	return fmt.Sprintf(
-		"%s\n\n%s\n%s\n%s\n%s\n%-10s%d\n%-10s%d\n\n%s",
-		titleStyle.Render("Bridge"),
+	row := func(label string, total, active int, activeLabel string) string {
+		return fmt.Sprintf("%-14s%-5d(%d %s)", label, total, active, activeLabel)
+	}
+	count := func(label string, total int) string {
+		return fmt.Sprintf("%-14s%d", label, total)
+	}
+	// Two columns, so the card still fits the main pane at the minimum
+	// terminal height.
+	left := []string{
 		row("Rooms", len(d.snap.rooms), roomsOn, "on"),
 		row("Zones", len(d.snap.zones), zonesOn, "on"),
 		row("Lights", len(d.snap.lights), lightsOn, "on"),
 		row("Scenes", len(d.snap.scenes), scenesActive, "active"),
-		"Devices", len(d.snap.devices),
-		"Sensors", len(buildSensorRows(d.snap)),
-		helpStyle.Render("i  bridge info"),
-	)
+	}
+	right := []string{
+		count("Devices", len(d.snap.devices)),
+		count("Sensors", len(buildSensorRows(d.snap))),
+		row("Automations", len(d.snap.behaviorInstances)+len(d.snap.smartScenes), automationsOn, "on"),
+		count("Entertainment", len(d.snap.entertainmentConfigs)),
+	}
+	var b strings.Builder
+	b.WriteString(titleStyle.Render("Bridge") + "\n\n")
+	for i := range left {
+		fmt.Fprintf(&b, "%-32s%s\n", left[i], right[i])
+	}
+	b.WriteString("\n" + helpStyle.Render("i  bridge info"))
+	return b.String()
 }
 
 // groupsOnCount counts how many of items have a grouped_light reporting

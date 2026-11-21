@@ -105,7 +105,11 @@ func buildSystemRows(snap snapshot) []systemRow {
 func systemTableRows(rows []systemRow) []table.Row {
 	out := make([]table.Row, len(rows))
 	for i, r := range rows {
-		out[i] = table.Row{iconSystem + " " + r.name, r.kind.label(), r.status}
+		name := r.name
+		if !strings.HasPrefix(name, "  ↳") { // child rows are indented, not iconed
+			name = iconSystem + " " + name
+		}
+		out[i] = table.Row{name, r.kind.label(), r.status}
 	}
 	return out
 }

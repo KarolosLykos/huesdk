@@ -218,3 +218,13 @@ func TestDashboard_LongLinesDontBreakLayout(t *testing.T) {
 		t.Errorf("a long line broke the sidebar/main alignment:\n%s", d.View())
 	}
 }
+
+func TestBridgeOverviewFitsAtMinimumSize(t *testing.T) {
+	d := newDashboard(nil, "addr", automationSnapshot(t), minDashboardWidth, minDashboardHeight)
+	out := d.View()
+	for _, want := range []string{"Scenes", "Entertainment", "Automations   3    (2 on)", "i  bridge info"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("overview at minimum size is missing %q:\n%s", want, out)
+		}
+	}
+}
