@@ -138,10 +138,14 @@ Confirmed working on a real bridge:
 
 - [x] Rooms, zones, lights, and scenes
 - [x] Devices, with lights and a dimmer switch
-- [x] Automations
-- [x] Smart scenes: create with a clock start time, delete
+- [x] Automations: browse, enable/disable, create from a bridge script,
+      edit the configuration
+- [x] Smart scenes: create with a clock start time, edit an existing
+      schedule, start/stop, delete
 - [x] Entertainment areas: create, rename, change type, change lights,
-      move a light's position, delete
+      move a light's position, delete, and streaming to them with
+      `huectl entertainment-configuration stream`
+- [x] Matter and HomeKit status (read-only)
 
 Not yet tested on real hardware:
 
@@ -176,13 +180,9 @@ Not yet tested on real hardware:
 
 **Lights and the bridge**
 
-- [ ] Smart scenes: sunset start times, editing an existing schedule,
-      start/stop
-- [ ] Automations: create from a bridge script, edit the configuration,
-      enable/disable, delete
+- [ ] Smart scenes: sunset start times
 - [ ] Bridge location (System)
 - [ ] Geofence clients: create, rename, at home/away, delete
-- [ ] Matter and HomeKit status, Matter fabrics (read-only)
 - [ ] A bridge that's missing some resource types (older firmware, no
       Matter): the category should show a "couldn't load" note rather
       than an error
