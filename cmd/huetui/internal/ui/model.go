@@ -44,10 +44,11 @@ type Model struct {
 
 	// Connection, built up across the login flow and then handed to the
 	// dashboard.
-	addr      string
-	appKey    string
-	client    *huesdk.Client
-	fromSaved bool
+	addr       string
+	appKey     string
+	client     *huesdk.Client
+	fromSaved  bool
+	logHistory int // from the config file; see config.LogHistoryOrDefault
 
 	// stateManualAddr
 	addrInput textinput.Model
@@ -108,6 +109,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case configLoadedMsg:
 		m.addr, m.appKey, m.fromSaved = msg.addr, msg.appKey, true
+		m.logHistory = msg.logHistory
 		m.client = huesdk.New(m.addr, huesdk.WithApplicationKey(m.appKey))
 		m.state = stateFetchingSnapshot
 		return m, fetchSnapshotCmd(m.client)
@@ -141,6 +143,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case snapshotLoadedMsg:
 		if m.state == stateFetchingSnapshot {
 			m.dash = newDashboard(m.client, m.addr, msg.snap, m.width, m.height)
+			m.dash.log.capacity = m.logHistory
 			m.state = stateApp
 			return m, m.dash.Init()
 		}

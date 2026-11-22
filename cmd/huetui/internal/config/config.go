@@ -9,10 +9,29 @@ import (
 	"path/filepath"
 )
 
-// Config is the bridge connection huetui persists between runs.
+// Config is the bridge connection huetui persists between runs, plus
+// the few settings a user can tune by editing the file.
 type Config struct {
 	Addr   string `json:"addr"`
 	AppKey string `json:"app_key"`
+
+	// LogHistory is how many activity log entries huetui keeps in memory
+	// (and lets you scroll back through). 0 or unset means
+	// DefaultLogHistory.
+	LogHistory int `json:"log_history,omitempty"`
+}
+
+// DefaultLogHistory is the activity log size when the config file
+// doesn't set log_history.
+const DefaultLogHistory = 500
+
+// LogHistoryOrDefault returns the configured activity log size, or
+// DefaultLogHistory if none is set. It's safe to call on a nil Config.
+func (c *Config) LogHistoryOrDefault() int {
+	if c == nil || c.LogHistory <= 0 {
+		return DefaultLogHistory
+	}
+	return c.LogHistory
 }
 
 // dirName is the subdirectory this package creates under the user's

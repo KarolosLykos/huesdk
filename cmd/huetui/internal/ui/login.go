@@ -14,6 +14,7 @@ import (
 
 type configLoadedMsg struct {
 	addr, appKey string
+	logHistory   int
 }
 
 type configMissingMsg struct{}
@@ -35,7 +36,7 @@ func loadConfigCmd() tea.Cmd {
 		if err != nil {
 			return configMissingMsg{}
 		}
-		return configLoadedMsg{addr: cfg.Addr, appKey: cfg.AppKey}
+		return configLoadedMsg{addr: cfg.Addr, appKey: cfg.AppKey, logHistory: cfg.LogHistoryOrDefault()}
 	}
 }
 
@@ -72,10 +73,17 @@ func registerCmd(addr string) tea.Cmd {
 	}
 }
 
-// saveConfig persists the connection for next launch. Failure is
-// non-fatal -- it just means the next launch re-runs discovery/login.
+// saveConfig persists the connection for next launch, keeping any
+// other settings already in the file (e.g. log_history) rather than
+// overwriting them. Failure is non-fatal -- it just means the next
+// launch re-runs discovery/login.
 func saveConfig(addr, appKey string) {
-	_ = config.Save(&config.Config{Addr: addr, AppKey: appKey})
+	cfg, err := config.Load()
+	if err != nil {
+		cfg = &config.Config{}
+	}
+	cfg.Addr, cfg.AppKey = addr, appKey
+	_ = config.Save(cfg)
 }
 
 // deviceName returns the local hostname, truncated to the Hue API's

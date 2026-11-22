@@ -34,11 +34,17 @@ const (
 	headerOuterHeight = 10
 )
 
+// logRows is how many entries the activity strip shows: its outer
+// height less border+padding (4) and the title line and blank line (2).
+const logRows = logOuterHeight - 6
+
 type focusTarget int
 
 const (
 	focusSidebar focusTarget = iota
 	focusMain
+	focusLog // the activity strip, for scrolling back through it
+	focusCount
 )
 
 // dashboard is huetui's main screen: a sidebar (Bridge plus each
@@ -328,6 +334,28 @@ func (d *dashboard) handleKey(msg tea.KeyMsg) tea.Cmd {
 	case "q":
 		d.cancel()
 		return tea.Quit
+	}
+
+	// tab/shift+tab cycle focus through the three panes.
+	switch msg.String() {
+	case "tab":
+		d.focus = (d.focus + 1) % focusCount
+		return nil
+	case "shift+tab":
+		d.focus = (d.focus + focusCount - 1) % focusCount
+		return nil
+	}
+
+	if d.focus == focusLog {
+		switch msg.String() {
+		case "esc":
+			d.focus = focusMain
+		case "enter":
+			return push(&activityPage{log: &d.log, offset: d.log.offset})
+		default:
+			handleScrollKey(msg.String(), &d.log.offset, len(d.log.entries), logRows)
+		}
+		return nil
 	}
 
 	if d.focus == focusSidebar {
@@ -728,7 +756,12 @@ func (d *dashboard) View() string {
 	// -6 here mirrors frame()'s own header+blank-line cost (border+padding
 	// is 4, +2 for this manually-rendered title) so this box's content
 	// budget matches what frame() would have given it.
-	logBox := plainBoxColored(d.width, hueGreen, titleStyle.Render("Activity")+"\n\n"+d.log.View(logOuterHeight-6))
+	logColor := hueGreen
+	if d.focus == focusLog {
+		logColor = hueAmber
+	}
+	logHeader := ansi.Truncate(d.log.header(d.focus == focusLog, logRows), d.width-6, "…")
+	logBox := plainBoxColored(d.width, logColor, logHeader+"\n\n"+d.log.View(logRows))
 
 	return lipgloss.JoinVertical(lipgloss.Left, header, topRow, logBox)
 }

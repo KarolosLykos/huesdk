@@ -38,6 +38,19 @@ func TestSaveLoadClear(t *testing.T) {
 	}
 }
 
+func TestLogHistoryOrDefault(t *testing.T) {
+	var nilCfg *Config
+	if got := nilCfg.LogHistoryOrDefault(); got != DefaultLogHistory {
+		t.Errorf("nil config = %d, want %d", got, DefaultLogHistory)
+	}
+	if got := (&Config{}).LogHistoryOrDefault(); got != DefaultLogHistory {
+		t.Errorf("unset = %d, want %d", got, DefaultLogHistory)
+	}
+	if got := (&Config{LogHistory: 2000}).LogHistoryOrDefault(); got != 2000 {
+		t.Errorf("set = %d, want 2000", got)
+	}
+}
+
 func TestSave_FilePermissions(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 
