@@ -61,6 +61,7 @@ its own keys at the bottom; these work everywhere:
 | `r`           | refetch everything from the bridge          |
 | `esc`         | back                                        |
 | `q`           | quit (from the top-level dashboard)         |
+| `tab`         | move focus: sidebar → main pane → activity log |
 
 What each category's keys do:
 
@@ -86,6 +87,29 @@ A new scene saves the current state of the chosen room's or zone's
 lights, the same way the Hue app's "save current state" does. Set the
 lights the way you want, then press `n` on Scenes. `c` on an existing
 scene overwrites it with the group's current state.
+
+### Activity log
+
+The strip at the bottom shows the newest events: your own actions and
+changes made elsewhere (the Hue app, a switch). `tab` into it to scroll
+back: `↑`/`↓` by entry, `pgup`/`pgdn` by page, `home`/`end` to the
+oldest/newest. While you're scrolled back, new events don't move the
+view; the title counts how many are waiting below. `enter` opens the
+whole history in the main pane, with much more on screen at once.
+
+The history lives in memory only (it starts empty each run) and keeps
+the newest 500 entries. To keep more or fewer, add `log_history` to the
+config file (`~/.config/huetui/config.json` on Linux):
+
+```json
+{
+  "addr": "192.168.1.8",
+  "app_key": "...",
+  "log_history": 2000
+}
+```
+
+Logging in again keeps this setting.
 
 ### Automations
 
