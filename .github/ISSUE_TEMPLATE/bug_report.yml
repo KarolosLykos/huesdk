@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in the library, huectl or huetui doesn't work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Please remove your application key
+        from any logs or `--verbose` output before pasting them.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Library (huesdk)
+        - huectl
+        - huetui
+        - Docs
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release tag (e.g. `v0.1.0`) or commit (`git rev-parse --short HEAD`) you built from.
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error output
+      description: The exact error, e.g. the line from huetui's activity log or huectl's output.
+      render: text
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `huetui`
+        2. Open Scenes and press `n`
+        3. ...
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, terminal (for huetui), Go version (for the library), bridge model and firmware if known.
+      placeholder: Arch Linux, kitty, Go 1.25, Hue Bridge v2 firmware 1.71

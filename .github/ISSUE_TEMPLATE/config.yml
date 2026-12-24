@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://karoloslykos.github.io/huesdk/
+    about: Guides for the library, huectl and huetui.
+  - name: Report a security vulnerability
+    url: https://github.com/karoloslykos/huesdk/security/advisories/new
+    about: Please report security issues privately, not as a public issue.

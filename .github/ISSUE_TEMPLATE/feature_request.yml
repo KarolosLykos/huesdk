@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest something new for the library, huectl, huetui or huemcp.
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Library (huesdk)
+        - huectl
+        - huetui
+        - huemcp
+        - Docs
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: The problem or use case, not just the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How you'd like it to work, if you have an idea.
+  - type: textarea
+    id: api
+    attributes:
+      label: Hue API details
+      description: The CLIP v2 resource or endpoint involved, if you know it.

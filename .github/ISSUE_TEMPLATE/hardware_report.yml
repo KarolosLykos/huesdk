@@ -1,0 +1,47 @@
+name: Hardware test report
+description: Tried a feature on real Hue hardware? Tell us whether it worked.
+title: "Hardware report: "
+labels: [hardware-test]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping test! The [hardware testing page](https://karoloslykos.github.io/huesdk/hardware-testing/)
+        lists what still needs trying. A report that something works is just as useful as one that it doesn't.
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware
+      description: The device(s) you tested with.
+      placeholder: Hue Secure camera, Hue motion sensor (SML003), Tap dial switch...
+    validations:
+      required: true
+  - type: textarea
+    id: feature
+    attributes:
+      label: What you tried
+      description: Which item from the checklist, and with which tool.
+      placeholder: "huetui, Security: created a motion area with one camera"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - It worked
+        - It partly worked
+        - It failed
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: For a failure, the exact bridge error from huetui's activity log or huectl's output.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release tag or commit you used.
