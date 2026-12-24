@@ -12,7 +12,7 @@ reach your lights:
 | [**huesdk**](library/index.md) | Go library | build your own app, service or automation |
 | [**huectl**](huectl.md) | command-line client | script your bridge from a shell, with JSON output |
 | [**huetui**](huetui.md) | terminal UI | browse and control everything from the keyboard |
-| [**huemcp**](huemcp.md) | MCP server *(planned)* | let an AI assistant work your lights |
+| [**huemcp**](huemcp.md) | MCP server | let an AI assistant like Claude see and control your home |
 
 ## What it covers
 

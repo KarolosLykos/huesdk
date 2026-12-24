@@ -9,7 +9,7 @@
 included.
 
 A Go library for the [Philips Hue CLIP v2 API](https://developers.meethue.com/develop/hue-api-v2/),
-plus a CLI, a terminal UI and (soon) an MCP server built on it. Code it,
+plus a CLI, a terminal UI and an MCP server built on it. Code it,
 script it, click it, or just ask your AI.
 
 | | What it is | |
@@ -17,16 +17,11 @@ script it, click it, or just ask your AI.
 | **huesdk** | Go library: all 45 CLIP v2 resource types, the eventstream, and real-time entertainment streaming | [guide](https://karoloslykos.github.io/huesdk/library/) |
 | **[huectl](cmd/huectl)** | command-line client, every resource a subcommand, with JSON output | [docs](https://karoloslykos.github.io/huesdk/huectl/) |
 | **[huetui](cmd/huetui)** | terminal dashboard, live from the eventstream, with create/edit/delete | [docs](https://karoloslykos.github.io/huesdk/huetui/) |
-| **huemcp** | MCP server so AI assistants can control your lights *(planned)* | [plan](https://karoloslykos.github.io/huesdk/huemcp/) |
+| **[huemcp](cmd/huemcp)** | MCP server, so AI assistants like Claude can see and control your home | [docs](https://karoloslykos.github.io/huesdk/huemcp/) |
 
 📖 **Full documentation: [karoloslykos.github.io/huesdk](https://karoloslykos.github.io/huesdk/)**
 
 ## Install
-
-> [!NOTE]
-> There's no tagged release yet, so `go install ...@latest` and prebuilt
-> binaries arrive with the first one. Until then, build the tools from a
-> clone: `cd cmd/huetui && go install .` (or `cmd/huectl`).
 
 ```sh
 # the library
@@ -35,9 +30,16 @@ go get github.com/karoloslykos/huesdk
 # the tools
 go install github.com/karoloslykos/huesdk/cmd/huectl@latest
 go install github.com/karoloslykos/huesdk/cmd/huetui@latest
+go install github.com/karoloslykos/huesdk/cmd/huemcp@latest
 ```
 
-Requires Go 1.26 or later.
+Or download prebuilt binaries for Linux, macOS and Windows from the
+[releases](https://github.com/karoloslykos/huesdk/releases). Requires Go
+1.26 or later to build.
+
+> [!NOTE]
+> huemcp is new and arrives with the next release. Until then, build it
+> from a clone: `cd cmd/huemcp && go install .`
 
 ## Quick start
 
@@ -88,6 +90,16 @@ huetui
 
 On first run it finds your bridge and asks you to press the link button.
 After that it goes straight to the dashboard.
+
+### huemcp
+
+```sh
+claude mcp add hue --scope user -- huemcp   # Claude Code; see the docs for other clients
+```
+
+It reuses huectl's or huetui's pairing (or run `huemcp login`). Then just
+ask: "dim the living room to 30% and make it warm", "is the back door
+closed?", "save this as a scene called Movie".
 
 ## What's covered
 

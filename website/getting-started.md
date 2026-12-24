@@ -2,11 +2,6 @@
 
 ## Install
 
-!!! note "First release coming soon"
-    There's no tagged release yet, so prebuilt binaries and
-    `go install ...@latest` don't work until the first one is out. Until
-    then, [build from source](#from-source).
-
 ### The library
 
 ```sh
@@ -17,22 +12,27 @@ Requires Go 1.26 or later.
 
 ### The tools
 
-Once released, each tool can be installed with Go:
+Install each tool with Go:
 
 ```sh
 go install github.com/karoloslykos/huesdk/cmd/huectl@latest
 go install github.com/karoloslykos/huesdk/cmd/huetui@latest
+go install github.com/karoloslykos/huesdk/cmd/huemcp@latest
 ```
 
-Prebuilt binaries for Linux, macOS and Windows will be attached to each
-[GitHub release](https://github.com/karoloslykos/huesdk/releases), with
-Homebrew and AUR packages to follow.
+Or download a prebuilt archive for Linux, macOS or Windows (amd64 or
+arm64) from the [GitHub releases](https://github.com/karoloslykos/huesdk/releases).
+Homebrew and AUR packages are coming.
+
+!!! note "huemcp"
+    huemcp is new and arrives with the next release. Until then,
+    [build it from source](#from-source).
 
 ### From source
 
 ```sh
 git clone https://github.com/karoloslykos/huesdk
-cd huesdk/cmd/huetui && go install .   # or cmd/huectl
+cd huesdk/cmd/huetui && go install .   # or cmd/huectl, cmd/huemcp
 ```
 
 ## Pair with your bridge
@@ -81,3 +81,4 @@ the Hue app or the bridge is factory reset.
 - [The library](library/index.md) for the Go API
 - [huectl](huectl.md) for the command reference
 - [huetui](huetui.md) for keys and screens
+- [huemcp](huemcp.md) to connect an AI assistant
