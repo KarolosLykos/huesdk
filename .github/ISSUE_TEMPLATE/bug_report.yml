@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in the library, huectl or huetui doesn't work as expected.
+description: Something in the library, huectl, huetui or huemcp doesn't work as expected.
 labels: [bug]
 body:
   - type: markdown
@@ -15,6 +15,7 @@ body:
         - Library (huesdk)
         - huectl
         - huetui
+        - huemcp
         - Docs
     validations:
       required: true
