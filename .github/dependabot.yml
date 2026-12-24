@@ -12,6 +12,9 @@ updates:
     groups:
       go-dependencies:
         patterns: ["*"]
+      go-security:
+        applies-to: security-updates
+        patterns: ["*"]
     commit-message:
       prefix: "chore"
   - package-ecosystem: github-actions

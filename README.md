@@ -37,7 +37,7 @@ go install github.com/karoloslykos/huesdk/cmd/huectl@latest
 go install github.com/karoloslykos/huesdk/cmd/huetui@latest
 ```
 
-Requires Go 1.25 or later.
+Requires Go 1.26 or later.
 
 ## Quick start
 
