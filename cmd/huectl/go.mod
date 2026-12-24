@@ -2,10 +2,8 @@ module github.com/karoloslykos/huesdk/cmd/huectl
 
 go 1.26.0
 
-replace github.com/karoloslykos/huesdk => ../..
-
 require (
-	github.com/karoloslykos/huesdk v0.0.0-00010101000000-000000000000
+	github.com/karoloslykos/huesdk v0.0.0-20261224121857-7c7158aa7c33
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	golang.org/x/term v0.49.0

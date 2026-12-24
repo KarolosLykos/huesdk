@@ -18,6 +18,12 @@ Each tool is its own module so that its dependencies (Cobra for huectl;
 Bubble Tea, Bubbles and Lip Gloss for huetui) never show up in `go.sum`
 for anyone who only imports the library.
 
+A `go.work` file at the root ties the three modules together, so huectl
+and huetui always build against the library code in your checkout. You
+don't need to touch their `go.mod` files when you change the library.
+Their `go.mod` files pin a published library version, which is what
+`go install ...@latest` uses.
+
 Every change should pass, in each module:
 
 ```sh
@@ -73,3 +79,28 @@ for the full story.
 messages and checking the result: the snapshot, the activity log, and
 the rendered view. That includes regression tests for the layout and
 table-cell width problems this project has already hit.
+
+## Releasing
+
+The library and the tools share one version number and are released
+together by the **Release** workflow (Actions → Release → Run workflow),
+run on `main` with a version like `v0.2.0`:
+
+1. With **dry run** ticked (the default), it checks that CI passed on
+   `main` and the tags are free, then builds every binary as a snapshot.
+   Nothing is published.
+2. Without it, it tags the library (`v0.2.0`), waits for the Go module
+   proxy to pick it up, points each tool's `go.mod` at that version on a
+   release commit, tags the tools (`cmd/huectl/v0.2.0`,
+   `cmd/huetui/v0.2.0`), and publishes binaries for Linux, macOS and
+   Windows (amd64 and arm64) to GitHub Releases with GoReleaser.
+
+The release commit only exists under the tools' tags; `main` doesn't
+need it, since development uses `go.work`.
+
+To try the GoReleaser config locally:
+
+```sh
+goreleaser release --snapshot --clean   # builds into dist/
+```
+
