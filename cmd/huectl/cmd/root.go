@@ -27,6 +27,11 @@ every other command then reuses that saved connection automatically.`,
 	SilenceErrors: true,
 }
 
+// SetVersion sets the version "huectl --version" prints.
+func SetVersion(v string) {
+	rootCmd.Version = v
+}
+
 // Execute runs the root command; it's the only thing main calls.
 func Execute() error {
 	return rootCmd.Execute()
