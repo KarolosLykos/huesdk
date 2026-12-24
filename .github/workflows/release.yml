@@ -1,0 +1,178 @@
+name: Release
+
+# Cuts a lockstep release of the library and the tools:
+#
+#   1. tags the library (vX.Y.Z) on the current main
+#   2. points each tool's go.mod at that library version, commits that on a
+#      detached commit (main is protected, and doesn't need it: development
+#      uses go.work), and tags the tools (cmd/huectl/vX.Y.Z, cmd/huetui/vX.Y.Z)
+#   3. builds and publishes the binaries with GoReleaser
+#
+# With dry_run (the default), nothing is pushed: it only checks the inputs
+# and CI, and builds a GoReleaser snapshot.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, e.g. v0.1.0
+        required: true
+        type: string
+      dry_run:
+        description: Dry run (build a snapshot, push nothing)
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+  MODULE: github.com/karoloslykos/huesdk
+  TOOLS: huectl huetui
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the version and branch
+        run: |
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::version must look like v1.2.3 or v1.2.3-rc.1, got '$VERSION'"
+            exit 1
+          fi
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::run this workflow on main, not $GITHUB_REF"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      - name: Check that CI passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          required=("library (go oldstable)" "library (go stable)" "huectl (go oldstable)" "huectl (go stable)" "huetui (go oldstable)" "huetui (go stable)")
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
+            --jq '.check_runs[] | "\(.name)\t\(.conclusion)"')
+          for name in "${required[@]}"; do
+            if ! grep -qxF "$name"$'\t'"success" <<<"$runs"; then
+              echo "::error::CI check '$name' hasn't passed on $GITHUB_SHA"
+              exit 1
+            fi
+          done
+          echo "All CI checks passed on $GITHUB_SHA"
+
+      - name: Check the tags are free
+        run: |
+          if tag_sha=$(git rev-parse -q --verify "refs/tags/$VERSION^{commit}"); then
+            if [[ "$tag_sha" != "$GITHUB_SHA" ]]; then
+              echo "::error::$VERSION already exists on a different commit ($tag_sha)"
+              exit 1
+            fi
+            echo "$VERSION already points at this commit; resuming"
+          fi
+          for tool in $TOOLS; do
+            if git rev-parse -q --verify "refs/tags/cmd/$tool/$VERSION" >/dev/null; then
+              echo "::error::cmd/$tool/$VERSION already exists"
+              exit 1
+            fi
+          done
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Tag the library
+        if: ${{ !inputs.dry_run }}
+        run: |
+          if ! git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
+            git tag -a "$VERSION" -m "huesdk $VERSION"
+            git push origin "refs/tags/$VERSION"
+          fi
+
+      - name: Wait for the Go module proxy
+        if: ${{ !inputs.dry_run }}
+        env:
+          GOWORK: "off"
+          GOPROXY: https://proxy.golang.org
+        run: |
+          for attempt in $(seq 1 30); do
+            if go list -m "$MODULE@$VERSION" >/dev/null 2>&1; then
+              echo "$MODULE@$VERSION is on the proxy"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$MODULE@$VERSION didn't appear on the proxy"
+          exit 1
+
+      - name: Point the tools at the released library and tag them
+        if: ${{ !inputs.dry_run }}
+        env:
+          GOWORK: "off"
+        run: |
+          for tool in $TOOLS; do
+            (
+              cd "cmd/$tool"
+              go mod edit -require="$MODULE@$VERSION"
+              go mod tidy
+              go build ./...
+              go test ./...
+            )
+          done
+          git commit -am "chore: release $VERSION"
+          for tool in $TOOLS; do
+            git tag -a "cmd/$tool/$VERSION" -m "$tool $VERSION"
+          done
+          git push origin $(for tool in $TOOLS; do echo "refs/tags/cmd/$tool/$VERSION"; done)
+          # Build the binaries from the library tag; go.work makes them use
+          # exactly that library code.
+          git checkout -q "$VERSION"
+
+      - name: Build a snapshot
+        if: ${{ inputs.dry_run }}
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean
+
+      - name: Publish the release
+        if: ${{ !inputs.dry_run }}
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GORELEASER_CURRENT_TAG: ${{ inputs.version }}
+
+      - name: Ask the Go module proxy to fetch the tools
+        if: ${{ !inputs.dry_run }}
+        env:
+          GOWORK: "off"
+          GOPROXY: https://proxy.golang.org
+        run: |
+          for tool in $TOOLS; do
+            go list -m "$MODULE/cmd/$tool@$VERSION" || echo "::warning::the proxy hasn't picked up cmd/$tool@$VERSION yet"
+          done
+
+      - name: Summary
+        run: |
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
+            echo "Dry run for $VERSION passed: CI is green, the tags are free, and the snapshot built." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Released $VERSION: https://github.com/$GITHUB_REPOSITORY/releases/tag/$VERSION" >> "$GITHUB_STEP_SUMMARY"
+          fi

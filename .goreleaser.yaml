@@ -1,0 +1,89 @@
+# Builds and publishes huectl and huetui. Run by .github/workflows/release.yml,
+# which tags the modules first; see that workflow for the release steps.
+version: 2
+
+project_name: huesdk
+
+builds:
+  - id: huectl
+    dir: cmd/huectl
+    main: .
+    binary: huectl
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+  - id: huetui
+    dir: cmd/huetui
+    main: .
+    binary: huetui
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: huectl
+    ids: [huectl]
+    name_template: "huectl_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - src: cmd/huectl/README.md
+        dst: README.md
+
+  - id: huetui
+    ids: [huetui]
+    name_template: "huetui_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - src: cmd/huetui/README.md
+        dst: README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: git
+  sort: asc
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\(.+\))??!?:.+$'
+      order: 0
+    - title: Bug fixes
+      regexp: '^.*?fix(\(.+\))??!?:.+$'
+      order: 1
+    - title: Other changes
+      order: 999
+  filters:
+    exclude:
+      - '^docs:'
+      - '^style:'
+      - '^test:'
+      - '^ci:'
+      - '^chore:'
+
+release:
+  github:
+    owner: KarolosLykos
+    name: huesdk
+  prerelease: auto
+  header: |
+    The library, huectl and huetui are all released as {{ .Tag }}.
+
+    - **Library:** `go get github.com/karoloslykos/huesdk@{{ .Tag }}`
+    - **Tools:** `go install github.com/karoloslykos/huesdk/cmd/huetui@{{ .Tag }}` (or `cmd/huectl`), or download an archive below.
+
+    📖 [Documentation](https://karoloslykos.github.io/huesdk/)
