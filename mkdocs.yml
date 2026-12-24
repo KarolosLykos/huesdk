@@ -1,0 +1,76 @@
+site_name: huesdk
+site_description: The complete Philips Hue developer kit for Go
+site_url: https://karoloslykos.github.io/huesdk/
+repo_url: https://github.com/karoloslykos/huesdk
+repo_name: karoloslykos/huesdk
+edit_uri: edit/main/website/
+docs_dir: website
+site_dir: site
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: amber
+      accent: deep orange
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: amber
+      accent: deep orange
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  icon:
+    logo: material/lightbulb-on-outline
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - content.tabs.link
+    - search.suggest
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+
+validation:
+  links:
+    anchors: warn
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - The library:
+      - Overview: library/index.md
+      - Connecting to a bridge: library/connecting.md
+      - Lights, rooms, zones and devices: library/lights.md
+      - Scenes, smart scenes and automations: library/scenes.md
+      - Sensors and Hue Secure: library/sensors.md
+      - Entertainment: library/entertainment.md
+      - Eventstream: library/eventstream.md
+      - Diagnostics and system: library/system.md
+      - Errors: library/errors.md
+      - Scope and non-goals: library/scope.md
+  - Tools:
+      - huectl: huectl.md
+      - huetui: huetui.md
+      - huemcp (planned): huemcp.md
+  - Project:
+      - API coverage: api-coverage.md
+      - Hardware testing: hardware-testing.md
+      - Contributing: contributing.md

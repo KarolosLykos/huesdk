@@ -1,4 +1,4 @@
-# API Implementation Status
+# API coverage
 
 This tracks how much of the Philips Hue API v2 (CLIP v2) `huesdk` currently
 covers, and how well the existing code is tested. It's maintained by hand
@@ -408,7 +408,7 @@ named 5. Both are corrected as of this revision.
 Every `GetX(ctx, id)` method's `ErrNotFound` detection assumed the
 bridge reports "not found" as a 2xx response with an empty `data` array
 — the only behavior documented or inferable from the spec sources above.
-Building [`huectl`](cmd/huectl)'s integration tests against a real
+Building [`huectl`](huectl.md)'s integration tests against a real
 bridge (not just the httptest fakes the unit test suite uses) surfaced
 the actual behavior: a GET on a syntactically valid but nonexistent
 resource ID returns **HTTP 404** with `{"errors":[{"description":"Not
@@ -433,7 +433,7 @@ This is the first confirmed case, across this project's entire build,
 where real-hardware behavior diverged from every available written
 source (official docs included) in a way that broke a documented
 guarantee. It's also the reason `huectl`'s own integration tests exist
-— see [cmd/huectl's README](cmd/huectl/README.md#testing).
+— see [huectl's tests](contributing.md#huectl).
 
 ## How coverage is measured
 
@@ -441,7 +441,7 @@ guarantee. It's also the reason `huectl`'s own integration tests exist
   "supported" if *any* Go method touches it, regardless of which HTTP
   verbs are covered. It does not distinguish a fully-implemented resource
   from one where only GET works — see
-  [Operation coverage](#operation-coverage-list--get--create--update--delete)
+  [Operation coverage](#operation-coverage-list-get-create-update-delete)
   for that.
 - **Operation coverage** (142/153): counts each (resource, verb) pair the
   Hue API actually exposes and how many of those pairs huesdk implements.
@@ -452,7 +452,7 @@ guarantee. It's also the reason `huectl`'s own integration tests exist
   `huesdk` package only; the `examples/` module is excluded since it's a
   runnable demo, not a unit of library behavior.
 - **Integration tests**: require `HUE_BRIDGE_ADDR` (and `HUE_APP_KEY` for
-  read tests) against a real bridge; see [README.md#testing](README.md#testing).
+  read tests) against a real bridge; see [Contributing](contributing.md#library).
   They are not run in CI.
 
 To regenerate the unit test coverage number:
