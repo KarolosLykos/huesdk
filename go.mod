@@ -4,7 +4,7 @@ go 1.25
 
 require (
 	github.com/hashicorp/mdns v1.0.7
-	github.com/pion/dtls/v3 v3.1.9
+	github.com/pion/dtls/v3 v3.1.14
 )
 
 require (
