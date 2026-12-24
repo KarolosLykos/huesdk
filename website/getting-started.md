@@ -13,7 +13,7 @@
 go get github.com/karoloslykos/huesdk
 ```
 
-Requires Go 1.25 or later.
+Requires Go 1.26 or later.
 
 ### The tools
 

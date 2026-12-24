@@ -51,4 +51,4 @@ body:
     attributes:
       label: Environment
       description: OS, terminal (for huetui), Go version (for the library), bridge model and firmware if known.
-      placeholder: Arch Linux, kitty, Go 1.25, Hue Bridge v2 firmware 1.71
+      placeholder: Arch Linux, kitty, Go 1.27, Hue Bridge v2 firmware 1.71
