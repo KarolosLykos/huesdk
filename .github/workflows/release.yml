@@ -64,15 +64,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           required=("library (go oldstable)" "library (go stable)" "huectl (go oldstable)" "huectl (go stable)" "huetui (go oldstable)" "huetui (go stable)")
-          runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
-            --jq '.check_runs[] | "\(.name)\t\(.conclusion)"')
-          for name in "${required[@]}"; do
-            if ! grep -qxF "$name"$'\t'"success" <<<"$runs"; then
-              echo "::error::CI check '$name' hasn't passed on $GITHUB_SHA"
-              exit 1
+          # Right after a merge CI may still be running, so wait for it (up to 20 minutes).
+          for attempt in $(seq 1 40); do
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
+              --jq '.check_runs[] | "\(.name)\t\(.status)\t\(.conclusion)"')
+            pending=0
+            for name in "${required[@]}"; do
+              line=$(grep -F "$name"$'\t' <<<"$runs" | head -1 || true)
+              status=$(cut -f2 <<<"$line")
+              conclusion=$(cut -f3 <<<"$line")
+              if [[ "$status" == "completed" ]]; then
+                if [[ "$conclusion" != "success" ]]; then
+                  echo "::error::CI check '$name' finished with '$conclusion' on $GITHUB_SHA"
+                  exit 1
+                fi
+              else
+                pending=$((pending + 1))
+              fi
+            done
+            if [[ $pending -eq 0 ]]; then
+              echo "All CI checks passed on $GITHUB_SHA"
+              exit 0
             fi
+            echo "Waiting for $pending CI check(s) to finish..."
+            sleep 30
           done
-          echo "All CI checks passed on $GITHUB_SHA"
+          echo "::error::CI didn't finish on $GITHUB_SHA within 20 minutes"
+          exit 1
 
       - name: Check the tags are free
         run: |
