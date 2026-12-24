@@ -5,7 +5,7 @@ name: Release
 #   1. tags the library (vX.Y.Z) on the current main
 #   2. points each tool's go.mod at that library version, commits that on a
 #      detached commit (main is protected, and doesn't need it: development
-#      uses go.work), and tags the tools (cmd/huectl/vX.Y.Z, cmd/huetui/vX.Y.Z)
+#      uses go.work), and tags the tools (cmd/huectl/vX.Y.Z, cmd/huetui/vX.Y.Z, cmd/huemcp/vX.Y.Z)
 #   3. builds and publishes the binaries with GoReleaser
 #
 # With dry_run (the default), nothing is pushed: it only checks the inputs
@@ -34,7 +34,7 @@ concurrency:
 env:
   VERSION: ${{ inputs.version }}
   MODULE: github.com/karoloslykos/huesdk
-  TOOLS: huectl huetui
+  TOOLS: huectl huetui huemcp
 
 jobs:
   release:
@@ -63,7 +63,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          required=("library (go oldstable)" "library (go stable)" "huectl (go oldstable)" "huectl (go stable)" "huetui (go oldstable)" "huetui (go stable)")
+          required=("library (go oldstable)" "library (go stable)" "huectl (go oldstable)" "huectl (go stable)" "huetui (go oldstable)" "huetui (go stable)" "huemcp (go oldstable)" "huemcp (go stable)")
           # Right after a merge CI may still be running, so wait for it (up to 20 minutes).
           for attempt in $(seq 1 40); do
             runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \

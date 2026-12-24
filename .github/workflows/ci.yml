@@ -74,3 +74,27 @@ jobs:
         with:
           version: v2.14.0
           working-directory: cmd/huetui
+
+  test-huemcp:
+    name: huemcp (go ${{ matrix.go }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        go: [oldstable, stable]
+    defaults:
+      run:
+        working-directory: cmd/huemcp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go }}
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test ./... -race -cover
+      - uses: golangci/golangci-lint-action@v9
+        if: matrix.go == 'stable'
+        with:
+          version: v2.14.0
+          working-directory: cmd/huemcp

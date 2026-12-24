@@ -1,4 +1,4 @@
-# Builds and publishes huectl and huetui. Run by .github/workflows/release.yml,
+# Builds and publishes huectl, huetui and huemcp. Run by .github/workflows/release.yml,
 # which tags the modules first; see that workflow for the release steps.
 version: 2
 
@@ -20,6 +20,18 @@ builds:
     dir: cmd/huetui
     main: .
     binary: huetui
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+
+  - id: huemcp
+    dir: cmd/huemcp
+    main: .
+    binary: huemcp
     env: [CGO_ENABLED=0]
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
@@ -52,6 +64,18 @@ archives:
       - src: cmd/huetui/README.md
         dst: README.md
 
+  - id: huemcp
+    ids: [huemcp]
+    name_template: "huemcp_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - src: cmd/huemcp/README.md
+        dst: README.md
+
 checksum:
   name_template: checksums.txt
 
@@ -81,9 +105,9 @@ release:
     name: huesdk
   prerelease: auto
   header: |
-    The library, huectl and huetui are all released as {{ .Tag }}.
+    The library, huectl, huetui and huemcp are all released as {{ .Tag }}.
 
     - **Library:** `go get github.com/karoloslykos/huesdk@{{ .Tag }}`
-    - **Tools:** `go install github.com/karoloslykos/huesdk/cmd/huetui@{{ .Tag }}` (or `cmd/huectl`), or download an archive below.
+    - **Tools:** `go install github.com/karoloslykos/huesdk/cmd/huetui@{{ .Tag }}` (or `cmd/huectl`, `cmd/huemcp`), or download an archive below.
 
     📖 [Documentation](https://karoloslykos.github.io/huesdk/)
