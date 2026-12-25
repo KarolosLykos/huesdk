@@ -76,6 +76,135 @@ archives:
       - src: cmd/huemcp/README.md
         dst: README.md
 
+# Homebrew casks, pushed to KarolosLykos/homebrew-tap. Skipped until the
+# HOMEBREW_TAP_TOKEN secret exists, and for prereleases.
+homebrew_casks:
+  - name: huectl
+    ids: [huectl]
+    binaries: [huectl]
+    description: Command-line tool for Philips Hue bridges
+    homepage: https://karoloslykos.github.io/huesdk/huectl/
+    license: MIT
+    skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_TOKEN" }}auto{{ else }}true{{ end }}'
+    repository:
+      owner: KarolosLykos
+      name: homebrew-tap
+      token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
+    commit_author:
+      name: github-actions[bot]
+      email: 41898282+github-actions[bot]@users.noreply.github.com
+    # The binaries aren't signed by Apple, so macOS would refuse to run them.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/huectl"]
+          end
+
+  - name: huetui
+    ids: [huetui]
+    binaries: [huetui]
+    description: Terminal app for Philips Hue bridges
+    homepage: https://karoloslykos.github.io/huesdk/huetui/
+    license: MIT
+    skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_TOKEN" }}auto{{ else }}true{{ end }}'
+    repository:
+      owner: KarolosLykos
+      name: homebrew-tap
+      token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
+    commit_author:
+      name: github-actions[bot]
+      email: 41898282+github-actions[bot]@users.noreply.github.com
+    # The binaries aren't signed by Apple, so macOS would refuse to run them.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/huetui"]
+          end
+
+  - name: huemcp
+    ids: [huemcp]
+    binaries: [huemcp]
+    description: MCP server for Philips Hue bridges
+    homepage: https://karoloslykos.github.io/huesdk/huemcp/
+    license: MIT
+    skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_TOKEN" }}auto{{ else }}true{{ end }}'
+    repository:
+      owner: KarolosLykos
+      name: homebrew-tap
+      token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
+    commit_author:
+      name: github-actions[bot]
+      email: 41898282+github-actions[bot]@users.noreply.github.com
+    # The binaries aren't signed by Apple, so macOS would refuse to run them.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/huemcp"]
+          end
+
+# AUR packages. Skipped until the AUR_KEY secret exists, and for prereleases.
+# The AUR already has an unrelated "huetui", hence huesdk-huetui-bin.
+aurs:
+  - name: huectl-bin
+    ids: [huectl]
+    description: Command-line tool for Philips Hue bridges
+    homepage: https://karoloslykos.github.io/huesdk/huectl/
+    license: MIT
+    maintainers: ["Karolos Lykos <https://github.com/KarolosLykos>"]
+    provides: [huectl]
+    conflicts: [huectl]
+    skip_upload: '{{ if isEnvSet "AUR_KEY" }}auto{{ else }}true{{ end }}'
+    private_key: '{{ envOrDefault "AUR_KEY" "" }}'
+    git_url: ssh://aur@aur.archlinux.org/huectl-bin.git
+    commit_author:
+      name: github-actions[bot]
+      email: 41898282+github-actions[bot]@users.noreply.github.com
+    package: |-
+      install -Dm755 "./huectl" "${pkgdir}/usr/bin/huectl"
+      install -Dm644 "./LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+      install -Dm644 "./README.md" "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+
+  - name: huesdk-huetui-bin
+    ids: [huetui]
+    description: Terminal app for Philips Hue bridges, from huesdk
+    homepage: https://karoloslykos.github.io/huesdk/huetui/
+    license: MIT
+    maintainers: ["Karolos Lykos <https://github.com/KarolosLykos>"]
+    provides: [huesdk-huetui]
+    conflicts: [huetui, huesdk-huetui]
+    skip_upload: '{{ if isEnvSet "AUR_KEY" }}auto{{ else }}true{{ end }}'
+    private_key: '{{ envOrDefault "AUR_KEY" "" }}'
+    git_url: ssh://aur@aur.archlinux.org/huesdk-huetui-bin.git
+    commit_author:
+      name: github-actions[bot]
+      email: 41898282+github-actions[bot]@users.noreply.github.com
+    package: |-
+      install -Dm755 "./huetui" "${pkgdir}/usr/bin/huetui"
+      install -Dm644 "./LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+      install -Dm644 "./README.md" "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+
+  - name: huemcp-bin
+    ids: [huemcp]
+    description: MCP server for Philips Hue bridges
+    homepage: https://karoloslykos.github.io/huesdk/huemcp/
+    license: MIT
+    maintainers: ["Karolos Lykos <https://github.com/KarolosLykos>"]
+    provides: [huemcp]
+    conflicts: [huemcp]
+    skip_upload: '{{ if isEnvSet "AUR_KEY" }}auto{{ else }}true{{ end }}'
+    private_key: '{{ envOrDefault "AUR_KEY" "" }}'
+    git_url: ssh://aur@aur.archlinux.org/huemcp-bin.git
+    commit_author:
+      name: github-actions[bot]
+      email: 41898282+github-actions[bot]@users.noreply.github.com
+    package: |-
+      install -Dm755 "./huemcp" "${pkgdir}/usr/bin/huemcp"
+      install -Dm644 "./LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+      install -Dm644 "./README.md" "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+
 checksum:
   name_template: checksums.txt
 

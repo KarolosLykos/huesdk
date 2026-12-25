@@ -95,6 +95,18 @@ run on `main` with a version like `v0.2.0`:
    release commit, tags the tools (`cmd/huectl/v0.2.0`,
    `cmd/huetui/v0.2.0`, `cmd/huemcp/v0.2.0`), and publishes binaries for Linux, macOS and
    Windows (amd64 and arm64) to GitHub Releases with GoReleaser.
+3. It then adds huemcp's MCP bundle (`huemcp.mcpb`, built by
+   `cmd/huemcp/mcpb/build.sh`) to the release and lists it in the
+   [MCP registry](https://registry.modelcontextprotocol.io) as
+   `io.github.KarolosLykos/huemcp`. If only this last job fails, re-run
+   the failed job; the release itself is already done.
+
+Homebrew casks go to `KarolosLykos/homebrew-tap` when the repository has a
+`HOMEBREW_TAP_TOKEN` secret: a fine-grained token with read and write
+access to that repository's contents. Without it, that step is skipped.
+AUR packages (`huectl-bin`, `huesdk-huetui-bin`, `huemcp-bin`) work the same
+way with an `AUR_KEY` secret: the private half of an SSH key, without a
+passphrase, whose public half is on the maintainer's AUR account.
 
 The release commit only exists under the tools' tags; `main` doesn't
 need it, since development uses `go.work`.

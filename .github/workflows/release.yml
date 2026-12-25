@@ -6,7 +6,10 @@ name: Release
 #   2. points each tool's go.mod at that library version, commits that on a
 #      detached commit (main is protected, and doesn't need it: development
 #      uses go.work), and tags the tools (cmd/huectl/vX.Y.Z, cmd/huetui/vX.Y.Z, cmd/huemcp/vX.Y.Z)
-#   3. builds and publishes the binaries with GoReleaser
+#   3. builds and publishes the binaries with GoReleaser, which also updates
+#      the Homebrew tap when the HOMEBREW_TAP_TOKEN secret is set, and the
+#      AUR packages when AUR_KEY is
+#   4. adds huemcp's MCP bundle to the release and lists it in the MCP registry
 #
 # With dry_run (the default), nothing is pushed: it only checks the inputs
 # and CI, and builds a GoReleaser snapshot.
@@ -108,6 +111,36 @@ jobs:
             fi
           done
 
+      # Release tags can't be moved, so find a bad token or key before tagging.
+      - name: Check the Homebrew and AUR credentials
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          AUR_KEY: ${{ secrets.AUR_KEY }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::notice::HOMEBREW_TAP_TOKEN isn't set, so Homebrew is skipped"
+          # Storing a blob needs write access, but no branch or commit shows it.
+          elif ! gh api repos/KarolosLykos/homebrew-tap/git/blobs -f content=check --silent; then
+            echo "::error::HOMEBREW_TAP_TOKEN can't write to KarolosLykos/homebrew-tap"
+            exit 1
+          fi
+
+          # Pin the AUR's host key (its fingerprint is on https://aur.archlinux.org).
+          echo "aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN" |
+            sudo tee -a /etc/ssh/ssh_known_hosts >/dev/null
+          if [[ -z "$AUR_KEY" ]]; then
+            echo "::notice::AUR_KEY isn't set, so the AUR is skipped"
+          else
+            key=$(mktemp)
+            printf '%s\n' "$AUR_KEY" >"$key"
+            if ! ssh -i "$key" -o BatchMode=yes aur@aur.archlinux.org list-repos; then
+              rm -f "$key"
+              echo "::error::the AUR didn't accept AUR_KEY"
+              exit 1
+            fi
+            rm -f "$key"
+          fi
+
       - name: Configure git
         run: |
           git config user.name "github-actions[bot]"
@@ -166,6 +199,9 @@ jobs:
         with:
           version: "~> v2"
           args: release --snapshot --clean
+        env:
+          HOMEBREW_TAP_TOKEN: ""
+          AUR_KEY: ""
 
       - name: Publish the release
         if: ${{ !inputs.dry_run }}
@@ -176,6 +212,22 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GORELEASER_CURRENT_TAG: ${{ inputs.version }}
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          AUR_KEY: ${{ secrets.AUR_KEY }}
+
+      - name: Build huemcp's MCP bundle
+        run: cmd/huemcp/mcpb/build.sh "$VERSION"
+
+      - name: Add the MCP bundle to the release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$VERSION" dist/huemcp.mcpb
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mcp-registry
+          path: dist/server.json
 
       - name: Ask the Go module proxy to fetch the tools
         if: ${{ !inputs.dry_run }}
@@ -194,3 +246,33 @@ jobs:
           else
             echo "Released $VERSION: https://github.com/$GITHUB_REPOSITORY/releases/tag/$VERSION" >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  # A separate job, so a registry problem can be retried without releasing again.
+  mcp-registry:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # logs in to the registry as this repository
+    env:
+      PUBLISHER_VERSION: v1.8.42
+      PUBLISHER_SHA256: f4d61a0bff64fb829bb9be5baaa09e9d1fa3f63ada3f25d2017ce3a4109ba694
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: mcp-registry
+
+      - name: Install mcp-publisher
+        run: |
+          curl -fsSLo publisher.tar.gz "https://github.com/modelcontextprotocol/registry/releases/download/$PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$PUBLISHER_SHA256  publisher.tar.gz" | sha256sum -c
+          tar xzf publisher.tar.gz mcp-publisher
+
+      - name: Check server.json
+        run: ./mcp-publisher validate server.json
+
+      - name: Publish to the MCP registry
+        if: ${{ !inputs.dry_run }}
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish server.json
