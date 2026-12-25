@@ -12,7 +12,18 @@ Requires Go 1.26 or later.
 
 ### The tools
 
-Install each tool with Go:
+With Homebrew, on macOS or Linux:
+
+```sh
+brew install --cask karoloslykos/tap/huectl
+brew install --cask karoloslykos/tap/huetui
+brew install --cask karoloslykos/tap/huemcp
+```
+
+The binaries aren't signed by Apple, so on macOS the Homebrew install clears
+the quarantine flag that would stop them from running.
+
+Or with Go:
 
 ```sh
 go install github.com/karoloslykos/huesdk/cmd/huectl@latest
@@ -22,7 +33,7 @@ go install github.com/karoloslykos/huesdk/cmd/huemcp@latest
 
 Or download a prebuilt archive for Linux, macOS or Windows (amd64 or
 arm64) from the [GitHub releases](https://github.com/karoloslykos/huesdk/releases).
-Homebrew and AUR packages are coming.
+AUR packages are coming.
 
 ### From source
 

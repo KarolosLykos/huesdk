@@ -27,7 +27,12 @@ script it, click it, or just ask your AI.
 # the library
 go get github.com/karoloslykos/huesdk
 
-# the tools
+# the tools, with Homebrew (macOS and Linux)
+brew install --cask karoloslykos/tap/huectl
+brew install --cask karoloslykos/tap/huetui
+brew install --cask karoloslykos/tap/huemcp
+
+# or with Go
 go install github.com/karoloslykos/huesdk/cmd/huectl@latest
 go install github.com/karoloslykos/huesdk/cmd/huetui@latest
 go install github.com/karoloslykos/huesdk/cmd/huemcp@latest

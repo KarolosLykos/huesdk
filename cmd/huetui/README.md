@@ -16,8 +16,7 @@ allows it.
 go install github.com/karoloslykos/huesdk/cmd/huetui@latest
 ```
 
-Until the first release, build it from a clone instead: `go install .` in
-this directory.
+Or with Homebrew: `brew install --cask karoloslykos/tap/huetui`.
 
 ## Quick start
 

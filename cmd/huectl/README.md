@@ -14,8 +14,7 @@ CLIP v2 resource types is a subcommand, organized noun-verb:
 go install github.com/karoloslykos/huesdk/cmd/huectl@latest
 ```
 
-Until the first release, build it from a clone instead: `go install .` in
-this directory.
+Or with Homebrew: `brew install --cask karoloslykos/tap/huectl`.
 
 ## Quick start
 
