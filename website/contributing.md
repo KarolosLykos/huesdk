@@ -6,20 +6,21 @@ lists what needs trying.
 
 ## Repository layout
 
-The repository holds three Go modules:
+The repository holds four Go modules:
 
 | Path | Module | What it is |
 | --- | --- | --- |
 | `/` | `github.com/karoloslykos/huesdk` | the library |
 | `cmd/huectl` | `github.com/karoloslykos/huesdk/cmd/huectl` | the CLI |
 | `cmd/huetui` | `github.com/karoloslykos/huesdk/cmd/huetui` | the terminal UI |
+| `cmd/huemcp` | `github.com/karoloslykos/huesdk/cmd/huemcp` | the MCP server |
 
 Each tool is its own module so that its dependencies (Cobra for huectl;
-Bubble Tea, Bubbles and Lip Gloss for huetui) never show up in `go.sum`
-for anyone who only imports the library.
+Bubble Tea, Bubbles and Lip Gloss for huetui; the MCP SDK for huemcp)
+never show up in `go.sum` for anyone who only imports the library.
 
-A `go.work` file at the root ties the three modules together, so huectl
-and huetui always build against the library code in your checkout. You
+A `go.work` file at the root ties the modules together, so the tools
+always build against the library code in your checkout. You
 don't need to touch their `go.mod` files when you change the library.
 Their `go.mod` files pin a published library version, which is what
 `go install ...@latest` uses.
@@ -92,7 +93,7 @@ run on `main` with a version like `v0.2.0`:
 2. Without it, it tags the library (`v0.2.0`), waits for the Go module
    proxy to pick it up, points each tool's `go.mod` at that version on a
    release commit, tags the tools (`cmd/huectl/v0.2.0`,
-   `cmd/huetui/v0.2.0`), and publishes binaries for Linux, macOS and
+   `cmd/huetui/v0.2.0`, `cmd/huemcp/v0.2.0`), and publishes binaries for Linux, macOS and
    Windows (amd64 and arm64) to GitHub Releases with GoReleaser.
 
 The release commit only exists under the tools' tags; `main` doesn't

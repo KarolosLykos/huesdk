@@ -16,8 +16,8 @@ and pull requests are all welcome.
 ## Making a change
 
 1. Fork the repo and create a branch from `main`.
-2. Make your change, with tests. The repo holds three Go modules (the library
-   at the root, `cmd/huectl` and `cmd/huetui`); run the checks in each one you
+2. Make your change, with tests. The repo holds four Go modules (the library
+   at the root, `cmd/huectl`, `cmd/huetui` and `cmd/huemcp`); run the checks in each one you
    touched:
 
    ```sh

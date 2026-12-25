@@ -69,7 +69,7 @@ nav:
   - Tools:
       - huectl: huectl.md
       - huetui: huetui.md
-      - huemcp (planned): huemcp.md
+      - huemcp: huemcp.md
   - Project:
       - API coverage: api-coverage.md
       - Hardware testing: hardware-testing.md

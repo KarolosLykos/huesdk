@@ -5,6 +5,7 @@ updates:
       - /
       - /cmd/huectl
       - /cmd/huetui
+      - /cmd/huemcp
     schedule:
       interval: weekly
     ignore:
