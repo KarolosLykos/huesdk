@@ -6,8 +6,8 @@ github.com/google/jsonschema-go v0.4.3 h1:/DBOLZTfDow7pe2GmaJNhltueGTtDKICi8V8p+
 github.com/google/jsonschema-go v0.4.3/go.mod h1:r5quNTdLOYEz95Ru18zA0ydNbBuYoo9tgaYcxEYhJVE=
 github.com/hashicorp/mdns v1.0.7 h1:yWoQVMW5JOiDxQnIUcm3IDt0kCjf3TuXHDbdEKPsbAY=
 github.com/hashicorp/mdns v1.0.7/go.mod h1:yjuhYhZyPDqXXL48xC7cdpGwGUMwu7OViDmsuT5COvg=
-github.com/karoloslykos/huesdk v0.1.0 h1:lG6AEwe4JEfsq9lGC0I9P399KNtLIZxjU1WYzOXWLu0=
-github.com/karoloslykos/huesdk v0.1.0/go.mod h1:xjg83KxBDEt1v58/Prv0L9UrJIk08wr7aOmecqTuUsg=
+github.com/karoloslykos/huesdk v0.2.1 h1:h0dqk3p6QZZZIl/wqomn6waZpT+VDkoVuJ+A9qe4xo8=
+github.com/karoloslykos/huesdk v0.2.1/go.mod h1:xjg83KxBDEt1v58/Prv0L9UrJIk08wr7aOmecqTuUsg=
 github.com/miekg/dns v1.1.74 h1:L8cDl5Wp6b/17P0GWzWj1kikjJZ1iGhoqSwcxpM1Vok=
 github.com/miekg/dns v1.1.74/go.mod h1:ZUqmJcMPWPy+rZbk6jrZnjjQKlVG6rWqurbnm1tD50w=
 github.com/modelcontextprotocol/go-sdk v1.9.1 h1:rNIV7/c0NLIZpknHmxmdQsl8APoJOUpH/L+vf0NChvI=

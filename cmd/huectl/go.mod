@@ -3,7 +3,7 @@ module github.com/karoloslykos/huesdk/cmd/huectl
 go 1.26.0
 
 require (
-	github.com/karoloslykos/huesdk v0.0.0-20261224121857-7c7158aa7c33
+	github.com/karoloslykos/huesdk v0.2.1
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	golang.org/x/term v0.49.0

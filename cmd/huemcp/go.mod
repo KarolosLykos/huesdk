@@ -3,7 +3,7 @@ module github.com/karoloslykos/huesdk/cmd/huemcp
 go 1.26.0
 
 require (
-	github.com/karoloslykos/huesdk v0.1.0
+	github.com/karoloslykos/huesdk v0.2.1
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 )
 
