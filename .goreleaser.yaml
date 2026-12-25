@@ -89,7 +89,7 @@ homebrew_casks:
     repository:
       owner: KarolosLykos
       name: homebrew-tap
-      token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}" # GoReleaser accepts only this exact form
     commit_author:
       name: github-actions[bot]
       email: 41898282+github-actions[bot]@users.noreply.github.com
@@ -111,7 +111,7 @@ homebrew_casks:
     repository:
       owner: KarolosLykos
       name: homebrew-tap
-      token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}" # GoReleaser accepts only this exact form
     commit_author:
       name: github-actions[bot]
       email: 41898282+github-actions[bot]@users.noreply.github.com
@@ -133,7 +133,7 @@ homebrew_casks:
     repository:
       owner: KarolosLykos
       name: homebrew-tap
-      token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}" # GoReleaser accepts only this exact form
     commit_author:
       name: github-actions[bot]
       email: 41898282+github-actions[bot]@users.noreply.github.com
