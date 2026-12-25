@@ -24,10 +24,6 @@ Or download a prebuilt archive for Linux, macOS or Windows (amd64 or
 arm64) from the [GitHub releases](https://github.com/karoloslykos/huesdk/releases).
 Homebrew and AUR packages are coming.
 
-!!! note "huemcp"
-    huemcp is new and arrives with the next release. Until then,
-    [build it from source](#from-source).
-
 ### From source
 
 ```sh

@@ -6,7 +6,9 @@ name: Release
 #   2. points each tool's go.mod at that library version, commits that on a
 #      detached commit (main is protected, and doesn't need it: development
 #      uses go.work), and tags the tools (cmd/huectl/vX.Y.Z, cmd/huetui/vX.Y.Z, cmd/huemcp/vX.Y.Z)
-#   3. builds and publishes the binaries with GoReleaser
+#   3. builds and publishes the binaries with GoReleaser, which also updates
+#      the Homebrew tap when the HOMEBREW_TAP_TOKEN secret is set
+#   4. adds huemcp's MCP bundle to the release and lists it in the MCP registry
 #
 # With dry_run (the default), nothing is pushed: it only checks the inputs
 # and CI, and builds a GoReleaser snapshot.
@@ -166,6 +168,8 @@ jobs:
         with:
           version: "~> v2"
           args: release --snapshot --clean
+        env:
+          HOMEBREW_TAP_TOKEN: ""
 
       - name: Publish the release
         if: ${{ !inputs.dry_run }}
@@ -176,6 +180,21 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GORELEASER_CURRENT_TAG: ${{ inputs.version }}
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+
+      - name: Build huemcp's MCP bundle
+        run: cmd/huemcp/mcpb/build.sh "$VERSION"
+
+      - name: Add the MCP bundle to the release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$VERSION" dist/huemcp.mcpb
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mcp-registry
+          path: dist/server.json
 
       - name: Ask the Go module proxy to fetch the tools
         if: ${{ !inputs.dry_run }}
@@ -194,3 +213,33 @@ jobs:
           else
             echo "Released $VERSION: https://github.com/$GITHUB_REPOSITORY/releases/tag/$VERSION" >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  # A separate job, so a registry problem can be retried without releasing again.
+  mcp-registry:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # logs in to the registry as this repository
+    env:
+      PUBLISHER_VERSION: v1.8.42
+      PUBLISHER_SHA256: f4d61a0bff64fb829bb9be5baaa09e9d1fa3f63ada3f25d2017ce3a4109ba694
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: mcp-registry
+
+      - name: Install mcp-publisher
+        run: |
+          curl -fsSLo publisher.tar.gz "https://github.com/modelcontextprotocol/registry/releases/download/$PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$PUBLISHER_SHA256  publisher.tar.gz" | sha256sum -c
+          tar xzf publisher.tar.gz mcp-publisher
+
+      - name: Check server.json
+        run: ./mcp-publisher validate server.json
+
+      - name: Publish to the MCP registry
+        if: ${{ !inputs.dry_run }}
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish server.json

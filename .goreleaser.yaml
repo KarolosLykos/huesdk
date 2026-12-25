@@ -76,6 +76,63 @@ archives:
       - src: cmd/huemcp/README.md
         dst: README.md
 
+# Homebrew casks, pushed to KarolosLykos/homebrew-tap. Skipped until the
+# HOMEBREW_TAP_TOKEN secret exists, and for prereleases.
+homebrew_casks:
+  - name: huectl
+    ids: [huectl]
+    binaries: [huectl]
+    description: Command-line tool for Philips Hue bridges
+    homepage: https://karoloslykos.github.io/huesdk/huectl/
+    license: MIT
+    skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_TOKEN" }}auto{{ else }}true{{ end }}'
+    repository:
+      owner: KarolosLykos
+      name: homebrew-tap
+      token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
+    commit_author:
+      name: github-actions[bot]
+      email: 41898282+github-actions[bot]@users.noreply.github.com
+    caveats: |
+      huectl isn't signed by Apple. If macOS refuses to open it, run:
+        xattr -d com.apple.quarantine "$(brew --prefix)/bin/huectl"
+
+  - name: huetui
+    ids: [huetui]
+    binaries: [huetui]
+    description: Terminal app for Philips Hue bridges
+    homepage: https://karoloslykos.github.io/huesdk/huetui/
+    license: MIT
+    skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_TOKEN" }}auto{{ else }}true{{ end }}'
+    repository:
+      owner: KarolosLykos
+      name: homebrew-tap
+      token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
+    commit_author:
+      name: github-actions[bot]
+      email: 41898282+github-actions[bot]@users.noreply.github.com
+    caveats: |
+      huetui isn't signed by Apple. If macOS refuses to open it, run:
+        xattr -d com.apple.quarantine "$(brew --prefix)/bin/huetui"
+
+  - name: huemcp
+    ids: [huemcp]
+    binaries: [huemcp]
+    description: MCP server for Philips Hue bridges
+    homepage: https://karoloslykos.github.io/huesdk/huemcp/
+    license: MIT
+    skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_TOKEN" }}auto{{ else }}true{{ end }}'
+    repository:
+      owner: KarolosLykos
+      name: homebrew-tap
+      token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
+    commit_author:
+      name: github-actions[bot]
+      email: 41898282+github-actions[bot]@users.noreply.github.com
+    caveats: |
+      huemcp isn't signed by Apple. If macOS refuses to open it, run:
+        xattr -d com.apple.quarantine "$(brew --prefix)/bin/huemcp"
+
 checksum:
   name_template: checksums.txt
 

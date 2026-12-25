@@ -37,10 +37,6 @@ Or download prebuilt binaries for Linux, macOS and Windows from the
 [releases](https://github.com/karoloslykos/huesdk/releases). Requires Go
 1.26 or later to build.
 
-> [!NOTE]
-> huemcp is new and arrives with the next release. Until then, build it
-> from a clone: `cd cmd/huemcp && go install .`
-
 ## Quick start
 
 ### Library

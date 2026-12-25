@@ -26,6 +26,12 @@ go install github.com/karoloslykos/huesdk/cmd/huemcp@latest
 Or download an archive for your OS from the
 [GitHub releases](https://github.com/karoloslykos/huesdk/releases).
 
+Clients that install MCP bundles, such as Claude Desktop, can use
+`huemcp.mcpb` from the same page instead. It holds the binaries for Linux,
+macOS and Windows, and has settings for the bridge address, application
+key, read-only mode and deletes. Leave the address and key empty to reuse
+an existing pairing.
+
 ## Pair with your bridge
 
 **If you already use huectl or huetui, skip this:** huemcp reuses their

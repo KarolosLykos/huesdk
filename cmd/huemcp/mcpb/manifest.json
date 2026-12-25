@@ -1,0 +1,77 @@
+{
+  "manifest_version": "0.3",
+  "name": "huemcp",
+  "display_name": "Philips Hue (huemcp)",
+  "version": "0.0.0",
+  "description": "See and control Philips Hue lights, scenes, automations and sensors.",
+  "long_description": "Controls a Philips Hue bridge on your own network. If you've already logged in with huectl, huetui or `huemcp login`, leave the bridge address and application key empty and that pairing is reused.",
+  "author": {
+    "name": "Karolos Lykos",
+    "url": "https://github.com/KarolosLykos"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KarolosLykos/huesdk"
+  },
+  "homepage": "https://karoloslykos.github.io/huesdk/huemcp/",
+  "documentation": "https://karoloslykos.github.io/huesdk/huemcp/",
+  "support": "https://github.com/KarolosLykos/huesdk/issues",
+  "license": "MIT",
+  "keywords": ["philips-hue", "hue", "lights", "smart-home"],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/huemcp",
+    "mcp_config": {
+      "command": "${__dirname}/server/huemcp",
+      "args": [
+        "--read-only=${user_config.read_only}",
+        "--allow-delete=${user_config.allow_delete}"
+      ],
+      "env": {
+        "HUE_BRIDGE_ADDR": "${user_config.bridge_addr}",
+        "HUE_APP_KEY": "${user_config.app_key}"
+      },
+      "platform_overrides": {
+        "win32": {
+          "command": "${__dirname}/server/huemcp.exe"
+        }
+      }
+    }
+  },
+  "tools_generated": true,
+  "prompts_generated": true,
+  "compatibility": {
+    "platforms": ["darwin", "linux", "win32"]
+  },
+  "user_config": {
+    "bridge_addr": {
+      "type": "string",
+      "title": "Bridge address",
+      "description": "The bridge's IP address. Leave empty to reuse an existing huemcp, huectl or huetui login.",
+      "default": "",
+      "required": false
+    },
+    "app_key": {
+      "type": "string",
+      "title": "Application key",
+      "description": "The bridge's application key. Leave empty to reuse an existing login.",
+      "default": "",
+      "sensitive": true,
+      "required": false
+    },
+    "read_only": {
+      "type": "boolean",
+      "title": "Read-only",
+      "description": "Offer only tools that don't change anything.",
+      "default": false,
+      "required": false
+    },
+    "allow_delete": {
+      "type": "boolean",
+      "title": "Allow deletes",
+      "description": "Offer a tool that can delete rooms, scenes and other resources.",
+      "default": false,
+      "required": false
+    }
+  }
+}
