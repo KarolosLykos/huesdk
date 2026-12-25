@@ -42,6 +42,8 @@ env:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      bundle: ${{ steps.server-json.outcome }}
     steps:
       - name: Check the version and branch
         run: |
@@ -204,6 +206,7 @@ jobs:
           AUR_KEY: ""
 
       - name: Publish the release
+        id: publish
         if: ${{ !inputs.dry_run }}
         uses: goreleaser/goreleaser-action@v7
         with:
@@ -215,16 +218,23 @@ jobs:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           AUR_KEY: ${{ secrets.AUR_KEY }}
 
+      # GoReleaser publishes the GitHub release before Homebrew and the AUR, so
+      # a failure there doesn't stop the MCP bundle. The run still fails.
       - name: Build huemcp's MCP bundle
+        id: bundle
+        if: ${{ !cancelled() && (success() || steps.publish.outcome == 'failure') }}
         run: cmd/huemcp/mcpb/build.sh "$VERSION"
 
       - name: Add the MCP bundle to the release
-        if: ${{ !inputs.dry_run }}
+        id: upload
+        if: ${{ !cancelled() && !inputs.dry_run && steps.bundle.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$VERSION" dist/huemcp.mcpb
 
       - uses: actions/upload-artifact@v7
+        id: server-json
+        if: ${{ !cancelled() && steps.bundle.outcome == 'success' && steps.upload.outcome != 'failure' }}
         with:
           name: mcp-registry
           path: dist/server.json
@@ -250,6 +260,7 @@ jobs:
   # A separate job, so a registry problem can be retried without releasing again.
   mcp-registry:
     needs: release
+    if: ${{ !cancelled() && needs.release.outputs.bundle == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
