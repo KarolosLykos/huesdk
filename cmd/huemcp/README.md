@@ -13,6 +13,8 @@ your lights, scenes, automations and sensors.
 go install github.com/karoloslykos/huesdk/cmd/huemcp@latest
 ```
 
+Or with Homebrew: `brew install --cask karoloslykos/tap/huemcp`.
+
 ## Quick start
 
 ```sh

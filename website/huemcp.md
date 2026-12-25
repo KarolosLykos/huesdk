@@ -20,7 +20,8 @@ control your lights. Ask in plain language:
 ## Install
 
 ```sh
-go install github.com/karoloslykos/huesdk/cmd/huemcp@latest
+brew install --cask karoloslykos/tap/huemcp        # macOS and Linux
+go install github.com/karoloslykos/huesdk/cmd/huemcp@latest   # or with Go
 ```
 
 Or download an archive for your OS from the
@@ -30,7 +31,9 @@ Clients that install MCP bundles, such as Claude Desktop, can use
 `huemcp.mcpb` from the same page instead. It holds the binaries for Linux,
 macOS and Windows, and has settings for the bridge address, application
 key, read-only mode and deletes. Leave the address and key empty to reuse
-an existing pairing.
+an existing pairing. The bundle is also listed in the
+[MCP registry](https://registry.modelcontextprotocol.io) as
+`io.github.KarolosLykos/huemcp`.
 
 ## Pair with your bridge
 
