@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -25,7 +25,7 @@ func newConfirmPage(title, prompt string, onConfirm tea.Cmd) *confirmPage {
 func (p *confirmPage) Title() string { return p.title }
 
 func (p *confirmPage) Update(msg tea.Msg) (page, tea.Cmd) {
-	if key, ok := msg.(tea.KeyMsg); ok {
+	if key, ok := msg.(tea.KeyPressMsg); ok {
 		switch key.String() {
 		case "y", "Y":
 			// Pop first, so the result message lands on the page that

@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -166,7 +165,7 @@ func TestDashboard_PushedPagesGetGlobalKeys(t *testing.T) {
 	p := newGroupCreatePage(nil, groupRoom, nil)
 	d.Update(pushMsg{page: p})
 	for _, r := range "Bedroom quiet" {
-		d.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		d.Update(key(string(r)))
 	}
 	if got := p.nameInput.Value(); got != "Bedroom quiet" {
 		t.Errorf("typed name = %q, want \"Bedroom quiet\"", got)
@@ -182,7 +181,7 @@ func TestDashboard_BridgeInfoFromSidebarCloses(t *testing.T) {
 	if d.focus != focusSidebar || len(d.stack) != 2 {
 		t.Fatalf("setup: focus=%v stack=%d", d.focus, len(d.stack))
 	}
-	d.Update(d.Update(tea.KeyMsg{Type: tea.KeyEsc})())
+	d.Update(d.Update(key("esc"))())
 	if len(d.stack) != 1 {
 		t.Errorf("esc left %d pages on the stack, want 1", len(d.stack))
 	}

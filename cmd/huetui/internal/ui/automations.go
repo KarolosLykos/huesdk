@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/table"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/table"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -380,14 +380,14 @@ func (p *automationDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if p.renaming {
 			return p.handleRenameKey(msg)
 		}
 		switch msg.String() {
 		case "esc":
 			return p, pop
-		case " ":
+		case "space":
 			if p.busy {
 				return p, nil
 			}
@@ -410,7 +410,7 @@ func (p *automationDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 	return p, nil
 }
 
-func (p *automationDetailPage) handleRenameKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *automationDetailPage) handleRenameKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		p.renaming = false
@@ -427,6 +427,13 @@ func (p *automationDetailPage) handleRenameKey(msg tea.KeyMsg) (page, tea.Cmd) {
 	var cmd tea.Cmd
 	p.nameInput, cmd = p.nameInput.Update(msg)
 	return p, cmd
+}
+
+func (p *automationDetailPage) activeInput() *textinput.Model {
+	if p.renaming {
+		return &p.nameInput
+	}
+	return nil
 }
 
 func (p *automationDetailPage) View() string {

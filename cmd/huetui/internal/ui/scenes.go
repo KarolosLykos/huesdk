@@ -5,9 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -43,8 +42,7 @@ func newNameInput(placeholder, value string) textinput.Model {
 	ti := textinput.New()
 	ti.Placeholder = placeholder
 	ti.CharLimit = 32 // CLIP v2's limit on metadata.name
-	ti.PromptStyle = lipgloss.NewStyle().Foreground(hueAmber)
-	ti.Cursor.Style = lipgloss.NewStyle().Foreground(huePink)
+	styleInput(&ti)
 	ti.SetValue(value)
 	return ti
 }
@@ -176,7 +174,7 @@ func (p *sceneDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if p.renaming {
 			return p.handleRenameKey(msg)
 		}
@@ -185,7 +183,7 @@ func (p *sceneDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 	return p, nil
 }
 
-func (p *sceneDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *sceneDetailPage) handleKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	if msg.String() == "esc" {
 		return p, pop
 	}
@@ -193,7 +191,7 @@ func (p *sceneDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 		return p, nil
 	}
 	switch msg.String() {
-	case " ", "enter":
+	case "space", "enter":
 		p.busy, p.status, p.message = true, "recalling...", ""
 		return p, recallSceneCmd(p.client, p.scene.ID)
 	case "r":
@@ -214,7 +212,7 @@ func (p *sceneDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 	return p, nil
 }
 
-func (p *sceneDetailPage) handleRenameKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *sceneDetailPage) handleRenameKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		p.renaming = false
@@ -231,6 +229,13 @@ func (p *sceneDetailPage) handleRenameKey(msg tea.KeyMsg) (page, tea.Cmd) {
 	var cmd tea.Cmd
 	p.nameInput, cmd = p.nameInput.Update(msg)
 	return p, cmd
+}
+
+func (p *sceneDetailPage) activeInput() *textinput.Model {
+	if p.renaming {
+		return &p.nameInput
+	}
+	return nil
 }
 
 func (p *sceneDetailPage) View() string {

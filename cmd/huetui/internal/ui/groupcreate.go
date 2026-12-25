@@ -5,9 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -54,8 +53,7 @@ func newGroupCreatePage(client *huesdk.Client, kind groupKind, candidates []hues
 	ti := textinput.New()
 	ti.Placeholder = strings.ToUpper(kind.singular()[:1]) + kind.singular()[1:] + " name"
 	ti.CharLimit = 32 // the API's own limit on metadata.name
-	ti.PromptStyle = lipgloss.NewStyle().Foreground(hueAmber)
-	ti.Cursor.Style = lipgloss.NewStyle().Foreground(huePink)
+	styleInput(&ti)
 	ti.Focus()
 
 	return &groupCreatePage{
@@ -84,13 +82,13 @@ func (p *groupCreatePage) Update(msg tea.Msg) (page, tea.Cmd) {
 		// up the new group (see its groupCreatedMsg case).
 		return p, pop
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return p.handleKey(msg)
 	}
 	return p, nil
 }
 
-func (p *groupCreatePage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *groupCreatePage) handleKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	if p.step == 0 {
 		switch msg.String() {
 		case "esc":
@@ -133,7 +131,7 @@ func (p *groupCreatePage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 		if p.cursor < len(p.candidates)-1 {
 			p.cursor++
 		}
-	case " ":
+	case "space":
 		light := p.candidates[p.cursor]
 		p.selected[light.ID] = !p.selected[light.ID]
 	case "enter":
@@ -168,6 +166,13 @@ func (p *groupCreatePage) submit() tea.Cmd {
 	p.saving = true
 	p.message = ""
 	return createGroupCmd(p.client, p.kind, strings.TrimSpace(p.nameInput.Value()), children)
+}
+
+func (p *groupCreatePage) activeInput() *textinput.Model {
+	if p.step == 0 {
+		return &p.nameInput
+	}
+	return nil
 }
 
 func (p *groupCreatePage) View() string {

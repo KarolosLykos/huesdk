@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -83,12 +82,12 @@ func TestApplySceneUpdate(t *testing.T) {
 
 func TestSceneDetailPage_Rename(t *testing.T) {
 	p := newSceneDetailPage(nil, huesdk.Scene{ID: "s1", Metadata: huesdk.SceneMetadata{Name: "Relax"}}, nil, nil)
-	p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	p.Update(key("r"))
 	if !p.renaming || p.nameInput.Value() != "Relax" {
 		t.Fatalf("r didn't start renaming with the current name (renaming=%v, value=%q)", p.renaming, p.nameInput.Value())
 	}
 	typeString(p, " 2")
-	_, cmd := p.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := p.Update(key("enter"))
 	if cmd == nil || !p.busy {
 		t.Fatal("enter didn't submit the rename")
 	}
@@ -101,8 +100,8 @@ func TestSceneDetailPage_Rename(t *testing.T) {
 
 func TestSceneDetailPage_RenameUnchangedIsNoop(t *testing.T) {
 	p := newSceneDetailPage(nil, huesdk.Scene{ID: "s1", Metadata: huesdk.SceneMetadata{Name: "Relax"}}, nil, nil)
-	p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
-	if _, cmd := p.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
+	p.Update(key("r"))
+	if _, cmd := p.Update(key("enter")); cmd != nil {
 		t.Error("saving an unchanged name still sent a request")
 	}
 }
@@ -112,7 +111,7 @@ func TestSceneDetailPage_RecaptureUpdatesTargets(t *testing.T) {
 	scene := huesdk.Scene{ID: "s1", Actions: []huesdk.SceneAction{{Target: huesdk.ResourceRef{RID: "l1"}}}}
 	p := newSceneDetailPage(nil, scene, members, members)
 
-	_, cmd := p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("c")})
+	_, cmd := p.Update(key("c"))
 	if cmd == nil {
 		t.Fatal("c didn't start a recapture")
 	}
@@ -124,7 +123,7 @@ func TestSceneDetailPage_RecaptureUpdatesTargets(t *testing.T) {
 
 func TestSceneDetailPage_RecaptureWithoutMembers(t *testing.T) {
 	p := newSceneDetailPage(nil, huesdk.Scene{ID: "s1"}, nil, nil)
-	if _, cmd := p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("c")}); cmd != nil {
+	if _, cmd := p.Update(key("c")); cmd != nil {
 		t.Error("recapture with an empty group sent a request")
 	}
 	if !strings.Contains(p.message, "no lights") {
@@ -150,16 +149,16 @@ func TestSceneCreatePage_Flow(t *testing.T) {
 		{ref: huesdk.ResourceRef{RID: "z1", RType: "zone"}, label: "Downstairs", members: []huesdk.Light{{ID: "l1"}, {ID: "l2"}}},
 	}
 	p := newSceneCreatePage(nil, choices)
-	p.Update(tea.KeyMsg{Type: tea.KeyDown})
-	p.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	p.Update(key("down"))
+	p.Update(key("enter"))
 	if p.step != 1 || !strings.Contains(p.View(), "Downstairs") {
 		t.Fatalf("didn't move to naming for the chosen group:\n%s", p.View())
 	}
-	if _, cmd := p.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
+	if _, cmd := p.Update(key("enter")); cmd != nil {
 		t.Error("an empty name still submitted")
 	}
 	typeString(p, "Movie")
-	if _, cmd := p.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd == nil || !p.saving {
+	if _, cmd := p.Update(key("enter")); cmd == nil || !p.saving {
 		t.Error("enter with a name didn't submit")
 	}
 	if _, cmd := p.Update(sceneCreatedMsg{name: "Movie"}); cmd == nil {

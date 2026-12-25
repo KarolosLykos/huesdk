@@ -4,25 +4,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/karoloslykos/huesdk"
-	"github.com/muesli/termenv"
 )
 
-func withTrueColor(t *testing.T) {
-	t.Helper()
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
-}
-
 // TestDimmingBar_PlainEvenOnColorTerminals guards the reason table bars
-// are built with termenv.Ascii: escape codes inside a bubbles/table cell
+// are stripped of color: escape codes inside a bubbles/table cell
 // break its width-based truncation, so a table bar must stay plain text
 // no matter what the terminal supports.
 func TestDimmingBar_PlainEvenOnColorTerminals(t *testing.T) {
-	withTrueColor(t)
 	got := dimmingBar(&huesdk.Dimming{Brightness: 37})
 	if strings.Contains(got, "\x1b") {
 		t.Errorf("dimmingBar contains escape codes: %q", got)
@@ -39,7 +29,6 @@ func TestDimmingBar_PlainEvenOnColorTerminals(t *testing.T) {
 }
 
 func TestDetailBars_ColoredAndFixedWidth(t *testing.T) {
-	withTrueColor(t)
 	meter := brightnessMeter(&huesdk.Dimming{Brightness: 50})
 	if !strings.Contains(meter, "\x1b[") {
 		t.Error("brightnessMeter isn't colored on a true-color terminal")

@@ -114,7 +114,7 @@ func TestServiceGroupPage_Edit(t *testing.T) {
 	if !p.selected["m1"] || len(p.options) != 2 {
 		t.Fatalf("options = %+v selected = %v", p.options, p.selected)
 	}
-	press(p, "down", " ")
+	press(p, "down", "space")
 	msg := press(p, "enter")().(systemSavedMsg)
 	if msg.err != nil || len(msg.children) != 2 {
 		t.Errorf("save = %+v", msg)

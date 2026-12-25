@@ -93,7 +93,7 @@ func TestMotionAreaCreate(t *testing.T) {
 	if cmd := press(p, "enter"); cmd != nil {
 		t.Error("creating with no cameras should be refused")
 	}
-	press(p, "down", " ")
+	press(p, "down", "space")
 	cmd := press(p, "enter")
 	if cmd == nil {
 		t.Fatal("create didn't send")
@@ -129,7 +129,7 @@ func TestMotionAreaDetail(t *testing.T) {
 	if !p.picking || !p.cameras.selected["cand1"] || p.cameras.selected["cand2"] {
 		t.Fatalf("camera picker didn't preselect the current camera: %+v", p.cameras.selected)
 	}
-	press(p, "down", " ")
+	press(p, "down", "space")
 	if msg := press(p, "enter")().(motionAreaSavedMsg); msg.err != nil || len(msg.update.Participants) != 2 {
 		t.Errorf("participants save = %+v", msg)
 	}

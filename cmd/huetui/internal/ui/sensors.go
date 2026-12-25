@@ -6,8 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/table"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/table"
+	tea "charm.land/bubbletea/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -495,11 +495,11 @@ func (p *sensorDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "esc":
 			return p, pop
-		case " ":
+		case "space":
 			if p.busy || !p.row.kind.toggleable() {
 				return p, nil
 			}

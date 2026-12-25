@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -129,13 +129,13 @@ func (p *lightDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return p.handleKey(msg)
 	}
 	return p, nil
 }
 
-func (p *lightDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *lightDetailPage) handleKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	rows := p.visibleRows()
 
 	switch msg.String() {
@@ -151,7 +151,7 @@ func (p *lightDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 			p.focus++
 		}
 		return p, nil
-	case " ":
+	case "space":
 		if rows[p.focus] == rowPower {
 			return p, p.toggle()
 		}

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -42,7 +42,7 @@ func (p *infoPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		p.err = msg.err
 		return p, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "esc", "i":
 			// "i" both opens an info view and, pressed again while one's

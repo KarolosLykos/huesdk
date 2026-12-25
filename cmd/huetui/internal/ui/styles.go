@@ -1,11 +1,30 @@
 package ui
 
 import (
+	"image/color"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/lipgloss/v2"
 	colorful "github.com/lucasb-eyer/go-colorful"
 )
+
+// hasDarkBackground is whether the terminal's background is dark. Run asks
+// the terminal before the program starts; every adaptiveColor follows it.
+var hasDarkBackground = true
+
+// adaptiveColor is a color with a variant for light and for dark terminal
+// backgrounds. It picks one when it's rendered, so the styles below can be
+// package variables even though the background is only known in Run.
+type adaptiveColor struct{ light, dark color.Color }
+
+// RGBA implements color.Color.
+func (c adaptiveColor) RGBA() (r, g, b, a uint32) {
+	if hasDarkBackground {
+		return c.dark.RGBA()
+	}
+	return c.light.RGBA()
+}
 
 // Palette draws on the full range Hue's color-light branding actually
 // covers, not just the warm amber glow of a white bulb -- amber stays
@@ -15,13 +34,13 @@ import (
 // color is adaptive so the UI stays legible against both light and dark
 // terminal backgrounds.
 var (
-	hueAmber = lipgloss.AdaptiveColor{Light: "#C1690A", Dark: "#F5A623"}
-	huePink  = lipgloss.AdaptiveColor{Light: "#A61E5C", Dark: "#F45D9D"}
-	hueBlue  = lipgloss.AdaptiveColor{Light: "#0B5FA8", Dark: "#4FA8FF"}
-	hueGreen = lipgloss.AdaptiveColor{Light: "#1C7C4D", Dark: "#4CD88A"}
-	hueMuted = lipgloss.AdaptiveColor{Light: "#6B6B6B", Dark: "#8A8A8A"}
-	hueRed   = lipgloss.AdaptiveColor{Light: "#B3261E", Dark: "#FF6B6B"}
-	hueOnBg  = lipgloss.AdaptiveColor{Light: "#FFFFFF", Dark: "#1A1A1A"}
+	hueAmber = adaptiveColor{light: lipgloss.Color("#C1690A"), dark: lipgloss.Color("#F5A623")}
+	huePink  = adaptiveColor{light: lipgloss.Color("#A61E5C"), dark: lipgloss.Color("#F45D9D")}
+	hueBlue  = adaptiveColor{light: lipgloss.Color("#0B5FA8"), dark: lipgloss.Color("#4FA8FF")}
+	hueGreen = adaptiveColor{light: lipgloss.Color("#1C7C4D"), dark: lipgloss.Color("#4CD88A")}
+	hueMuted = adaptiveColor{light: lipgloss.Color("#6B6B6B"), dark: lipgloss.Color("#8A8A8A")}
+	hueRed   = adaptiveColor{light: lipgloss.Color("#B3261E"), dark: lipgloss.Color("#FF6B6B")}
+	hueOnBg  = adaptiveColor{light: lipgloss.Color("#FFFFFF"), dark: lipgloss.Color("#1A1A1A")}
 )
 
 var (
@@ -112,14 +131,13 @@ func frame(width int, subtitle, body string) string {
 // frameColored is frame() with a caller-chosen border color, for the
 // dashboard's panes -- each gets its own color (see dashboard.View())
 // rather than every pane bordering in the same orange.
-func frameColored(width int, color lipgloss.AdaptiveColor, subtitle, body string) string {
-	style := appBorderStyle.BorderForeground(color)
-	// lipgloss's Width() sets the padded content block's width -- it
-	// already includes Padding, and only the border is added on top of
-	// it -- so passing width-2 here (not width-6) is what makes the
-	// text wrap at width-6, matching what every page/table is sized to.
+func frameColored(width int, border color.Color, subtitle, body string) string {
+	style := appBorderStyle.BorderForeground(border)
+	// lipgloss's Width() is the box's whole outer width, border and
+	// padding included, so the text wraps at width-6, matching what every
+	// page/table is sized to.
 	if inner := width - 6; inner > 20 {
-		style = style.Width(width - 2)
+		style = style.Width(width)
 	}
 
 	header := titleStyle.Render("● huetui")
@@ -147,10 +165,20 @@ func frameColored(width int, color lipgloss.AdaptiveColor, subtitle, body string
 // room, and skipping Width() there left the sidebar box rendering
 // narrower than sidebarOuterWidth -- which, once joined with the main
 // pane, undershot the terminal's full width by the same gap.
-func plainBoxColored(width int, color lipgloss.AdaptiveColor, body string) string {
-	style := appBorderStyle.BorderForeground(color)
+func plainBoxColored(width int, border color.Color, body string) string {
+	style := appBorderStyle.BorderForeground(border)
 	if width > 6 {
-		style = style.Width(width - 2)
+		style = style.Width(width)
 	}
 	return style.Render(body)
+}
+
+// styleInput gives a text field the shared prompt and cursor colors.
+func styleInput(ti *textinput.Model) {
+	st := ti.Styles()
+	st.Focused.Prompt = lipgloss.NewStyle().Foreground(hueAmber)
+	st.Focused.Text = lipgloss.NewStyle()
+	st.Blurred = st.Focused
+	st.Cursor.Color = huePink
+	ti.SetStyles(st)
 }

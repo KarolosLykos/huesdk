@@ -1,6 +1,9 @@
 package ui
 
-import tea "github.com/charmbracelet/bubbletea"
+import (
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+)
 
 // page is one screen in the post-login navigation stack: the tab bar at
 // the bottom of the stack, and anything pushed on top of it (a detail
@@ -13,6 +16,13 @@ type page interface {
 	Update(tea.Msg) (page, tea.Cmd)
 	View() string
 	Title() string
+}
+
+// typingPage is a page with a text field. Pasted text arrives as its own
+// message rather than as key presses, so the dashboard hands it straight
+// to the field being typed in; activeInput returns nil when there's none.
+type typingPage interface {
+	activeInput() *textinput.Model
 }
 
 // pushMsg asks Model to push a new page on top of the stack, then run

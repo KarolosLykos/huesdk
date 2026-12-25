@@ -6,9 +6,9 @@ import (
 	"math"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/table"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/table"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -222,7 +222,7 @@ func (lp *lightPicker) handleKey(k string) {
 		lp.cursor = max(0, lp.cursor-1)
 	case "down", "j":
 		lp.cursor = min(len(lp.options)-1, lp.cursor+1)
-	case " ":
+	case "space":
 		if len(lp.options) > 0 {
 			id := lp.options[lp.cursor].id
 			lp.selected[id] = !lp.selected[id]
@@ -294,7 +294,7 @@ func (p *entertainmentCreatePage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, pop
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if p.saving {
 			return p, nil
 		}
@@ -350,6 +350,13 @@ func (p *entertainmentCreatePage) submit() tea.Cmd {
 	p.saving, p.message = true, ""
 	return createEntertainmentCmd(p.client, strings.TrimSpace(p.nameInput.Value()), entertainmentTypes[p.typeIdx],
 		locationsFor(chosen, huesdk.EntertainmentLocations{}))
+}
+
+func (p *entertainmentCreatePage) activeInput() *textinput.Model {
+	if p.step == 0 && !p.saving {
+		return &p.nameInput
+	}
+	return nil
 }
 
 func (p *entertainmentCreatePage) View() string {
@@ -437,7 +444,7 @@ func (p *entertainmentDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if p.busy {
 			return p, nil
 		}
@@ -459,7 +466,7 @@ func (p *entertainmentDetailPage) send(update huesdk.EntertainmentConfigurationU
 	return updateEntertainmentCmd(p.client, p.config.ID, update)
 }
 
-func (p *entertainmentDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *entertainmentDetailPage) handleKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	last := len(p.members()) + 1
 	switch msg.String() {
 	case "esc":
@@ -505,7 +512,7 @@ func (p *entertainmentDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 	return p, nil
 }
 
-func (p *entertainmentDetailPage) handleRenameKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *entertainmentDetailPage) handleRenameKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		p.mode = modeBrowse
@@ -523,7 +530,7 @@ func (p *entertainmentDetailPage) handleRenameKey(msg tea.KeyMsg) (page, tea.Cmd
 	return p, cmd
 }
 
-func (p *entertainmentDetailPage) handleMembersKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *entertainmentDetailPage) handleMembersKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		p.mode = modeBrowse
@@ -545,7 +552,7 @@ func (p *entertainmentDetailPage) handleMembersKey(msg tea.KeyMsg) (page, tea.Cm
 
 const positionStep = 0.1
 
-func (p *entertainmentDetailPage) handlePositionKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *entertainmentDetailPage) handlePositionKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	axis := []*float64{&p.posDraft.X, &p.posDraft.Y, &p.posDraft.Z}
 	switch msg.String() {
 	case "esc":
@@ -572,6 +579,13 @@ func (p *entertainmentDetailPage) handlePositionKey(msg tea.KeyMsg) (page, tea.C
 		return p, p.send(huesdk.EntertainmentConfigurationUpdate{Locations: &locations})
 	}
 	return p, nil
+}
+
+func (p *entertainmentDetailPage) activeInput() *textinput.Model {
+	if p.mode == modeRename && !p.busy {
+		return &p.nameInput
+	}
+	return nil
 }
 
 func (p *entertainmentDetailPage) View() string {

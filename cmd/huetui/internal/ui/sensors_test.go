@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/karoloslykos/huesdk"
 )
@@ -171,7 +170,7 @@ func TestSensorDetailPage_AdjustClampsToRange(t *testing.T) {
 	p := newSensorDetailPage(nil, buildSensorRows(sensorSnapshot(t))[0])
 
 	for range 5 {
-		p.Update(tea.KeyMsg{Type: tea.KeyRight})
+		p.Update(key("right"))
 	}
 	if got := p.row.sensitivity.Sensitivity; got != 4 {
 		t.Errorf("sensitivity after 5× right = %d, want clamped to 4", got)

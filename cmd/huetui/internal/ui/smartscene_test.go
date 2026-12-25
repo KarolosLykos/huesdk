@@ -5,29 +5,25 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/karoloslykos/huesdk"
 )
 
-func key(s string) tea.KeyMsg {
-	switch s {
-	case "enter":
-		return tea.KeyMsg{Type: tea.KeyEnter}
-	case "esc":
-		return tea.KeyMsg{Type: tea.KeyEsc}
-	case "up":
-		return tea.KeyMsg{Type: tea.KeyUp}
-	case "down":
-		return tea.KeyMsg{Type: tea.KeyDown}
-	case "left":
-		return tea.KeyMsg{Type: tea.KeyLeft}
-	case "right":
-		return tea.KeyMsg{Type: tea.KeyRight}
-	case " ":
-		return tea.KeyMsg{Type: tea.KeySpace, Runes: []rune(" ")}
+// key builds the message for one key press, named as KeyPressMsg.String
+// names it.
+func key(s string) tea.KeyPressMsg {
+	codes := map[string]rune{
+		"enter": tea.KeyEnter, "esc": tea.KeyEscape, "tab": tea.KeyTab,
+		"up": tea.KeyUp, "down": tea.KeyDown, "left": tea.KeyLeft, "right": tea.KeyRight,
 	}
-	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+	if code, ok := codes[s]; ok {
+		return tea.KeyPressMsg{Code: code}
+	}
+	if s == "space" {
+		return tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
+	}
+	return tea.KeyPressMsg{Code: []rune(s)[0], Text: s}
 }
 
 func press(p page, keys ...string) tea.Cmd {
@@ -93,7 +89,7 @@ func TestScheduleEditor_BuildAndCreate(t *testing.T) {
 	}
 
 	// Drop Sat/Sun from the set: day cursor to Saturday, toggle, then Sunday.
-	press(p, "right", "right", "right", "right", "right", " ", "right", " ")
+	press(p, "right", "right", "right", "right", "right", "space", "right", "space")
 	// "+ add a start time" -> slot editor opens on a new 08:00 slot.
 	press(p, "down", "enter")
 	if p.editing == nil {
@@ -129,7 +125,7 @@ func TestScheduleEditor_BuildAndCreate(t *testing.T) {
 func TestScheduleEditor_EditSunsetAndDelete(t *testing.T) {
 	p := editorFor(t, nil, "ss1")
 	// rows: days, 07:00, sunset, +add, +set
-	press(p, "down", "enter", " ", "enter") // 07:00 -> sunset
+	press(p, "down", "enter", "space", "enter") // 07:00 -> sunset
 	if p.schedule[0].Timeslots[0].StartTime.Kind != "sunset" {
 		t.Error("space in the slot editor didn't switch to sunset")
 	}

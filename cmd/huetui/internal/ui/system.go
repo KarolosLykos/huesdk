@@ -6,10 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/table"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/table"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -236,7 +235,7 @@ func newGeolocationPage(client *huesdk.Client, id string) *geolocationPage {
 		ti := textinput.New()
 		ti.Placeholder = ph
 		ti.CharLimit = 12
-		ti.PromptStyle = lipgloss.NewStyle().Foreground(hueAmber)
+		styleInput(&ti)
 		p.inputs[i] = ti
 	}
 	p.inputs[0].Focus()
@@ -255,7 +254,7 @@ func (p *geolocationPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, pop
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if p.saving {
 			return p, nil
 		}
@@ -286,6 +285,13 @@ func (p *geolocationPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		return p, cmd
 	}
 	return p, nil
+}
+
+func (p *geolocationPage) activeInput() *textinput.Model {
+	if !p.saving {
+		return &p.inputs[p.focus]
+	}
+	return nil
 }
 
 func (p *geolocationPage) View() string {
@@ -354,7 +360,7 @@ func (p *geofencePage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if p.saving {
 			return p, nil
 		}
@@ -398,6 +404,13 @@ func (p *geofencePage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 	}
 	return p, nil
+}
+
+func (p *geofencePage) activeInput() *textinput.Model {
+	if p.renaming && !p.saving {
+		return &p.nameInput
+	}
+	return nil
 }
 
 func (p *geofencePage) View() string {
@@ -505,7 +518,7 @@ func (p *serviceGroupPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, pop
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if p.saving {
 			return p, nil
 		}
@@ -535,7 +548,7 @@ func (p *serviceGroupPage) Update(msg tea.Msg) (page, tea.Cmd) {
 			p.cursor = max(0, p.cursor-1)
 		case "down", "j":
 			p.cursor = min(len(p.options)-1, p.cursor+1)
-		case " ":
+		case "space":
 			if len(p.options) > 0 {
 				id := p.options[p.cursor].ref.RID
 				p.selected[id] = !p.selected[id]
@@ -562,6 +575,13 @@ func (p *serviceGroupPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 	}
 	return p, nil
+}
+
+func (p *serviceGroupPage) activeInput() *textinput.Model {
+	if p.naming && !p.saving {
+		return &p.nameInput
+	}
+	return nil
 }
 
 func (p *serviceGroupPage) View() string {

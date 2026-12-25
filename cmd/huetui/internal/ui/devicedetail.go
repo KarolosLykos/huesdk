@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -251,7 +251,7 @@ func (p *deviceDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if p.renaming {
 			return p.handleRenameKey(msg)
 		}
@@ -271,7 +271,7 @@ func resultText(err error, ok string) string {
 	return okStyle.Render(ok)
 }
 
-func (p *deviceDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *deviceDetailPage) handleKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		return p, pop
@@ -298,7 +298,7 @@ func (p *deviceDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 		return p, nil
 	}
 	if p.focus == 0 {
-		if msg.String() == " " || msg.String() == "enter" {
+		if msg.String() == "space" || msg.String() == "enter" {
 			p.busy, p.message = true, ""
 			return p, identifyDeviceCmd(p.client, p.device.ID)
 		}
@@ -318,7 +318,7 @@ func (p *deviceDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 			p.busy, p.message = true, ""
 			return p, updateDeviceServiceCmd(p.client, p.device.ID, s.svcID, s.field, s.current())
 		}
-	case "enter", " ":
+	case "enter", "space":
 		if s.commitOnEnter && s.idx >= 0 {
 			p.busy, p.message = true, ""
 			return p, updateDeviceServiceCmd(p.client, p.device.ID, s.svcID, s.field, s.current())
@@ -327,7 +327,7 @@ func (p *deviceDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 	return p, nil
 }
 
-func (p *deviceDetailPage) handleRenameKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *deviceDetailPage) handleRenameKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		p.renaming = false
@@ -344,6 +344,13 @@ func (p *deviceDetailPage) handleRenameKey(msg tea.KeyMsg) (page, tea.Cmd) {
 	var cmd tea.Cmd
 	p.nameInput, cmd = p.nameInput.Update(msg)
 	return p, cmd
+}
+
+func (p *deviceDetailPage) activeInput() *textinput.Model {
+	if p.renaming {
+		return &p.nameInput
+	}
+	return nil
 }
 
 func (p *deviceDetailPage) View() string {
