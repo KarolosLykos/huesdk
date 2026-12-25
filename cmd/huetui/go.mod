@@ -7,7 +7,7 @@ require (
 	github.com/charmbracelet/bubbletea v1.3.11
 	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/charmbracelet/x/ansi v0.12.2
-	github.com/karoloslykos/huesdk v0.0.0-20261224121857-7c7158aa7c33
+	github.com/karoloslykos/huesdk v0.2.0
 	github.com/lucasb-eyer/go-colorful v1.5.0
 	github.com/muesli/termenv v0.16.0
 )
