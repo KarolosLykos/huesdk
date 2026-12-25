@@ -16,7 +16,7 @@ type LightInfo struct {
 	ID                string   `json:"id"`
 	Name              string   `json:"name"`
 	Room              string   `json:"room,omitempty" jsonschema:"the room the light is in, if any"`
-	On                bool     `json:"on"`
+	On                bool     `json:"on" jsonschema:"for an unreachable light, only its last known state"`
 	Brightness        *float64 `json:"brightness,omitempty" jsonschema:"brightness in percent (0-100), for dimmable lights"`
 	Color             string   `json:"color,omitempty" jsonschema:"approximate current color as #rrggbb, when the light is in color mode"`
 	ColorTemperatureK *int     `json:"color_temperature_k,omitempty" jsonschema:"current white color temperature in kelvin, when the light is in white mode"`
@@ -24,12 +24,13 @@ type LightInfo struct {
 	Capabilities      []string `json:"capabilities" jsonschema:"what the light supports: on_off, dimming, color, color_temperature"`
 }
 
-// GroupInfo is a room or zone and how many of its lights are on.
+// GroupInfo is a room or zone and how many of its lights are on. Unreachable
+// lights don't count as on: the bridge only knows their last state.
 type GroupInfo struct {
 	ID          string   `json:"id"`
 	Name        string   `json:"name"`
 	Lights      []string `json:"lights" jsonschema:"names of the lights in it"`
-	LightsOn    int      `json:"lights_on"`
+	LightsOn    int      `json:"lights_on" jsonschema:"how many of its lights are on, not counting unreachable ones"`
 	Unreachable int      `json:"unreachable,omitempty" jsonschema:"how many of its lights the bridge can't reach"`
 }
 
@@ -55,11 +56,11 @@ func (s *Server) homeOverview(ctx context.Context) (*HomeOutput, *home, error) {
 		g := GroupInfo{ID: id, Name: name, Lights: []string{}}
 		for _, l := range h.lightsOf(children) {
 			g.Lights = append(g.Lights, l.Metadata.Name)
-			if l.On.On {
-				g.LightsOn++
-			}
-			if unreachable[l.Owner.RID] {
+			switch {
+			case unreachable[l.Owner.RID]:
 				g.Unreachable++
+			case l.On.On:
+				g.LightsOn++
 			}
 		}
 		sort.Strings(g.Lights)
@@ -110,17 +111,20 @@ func homeSummary(out *HomeOutput) string {
 	on := 0
 	var unreachable []string
 	for _, l := range out.Lights {
-		if l.On {
-			on++
-		}
-		if !l.Reachable {
+		switch {
+		case !l.Reachable:
 			unreachable = append(unreachable, l.Name)
+		case l.On:
+			on++
 		}
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d rooms, %d zones, %d lights (%d on).", len(out.Rooms), len(out.Zones), len(out.Lights), on)
 	for _, r := range out.Rooms {
 		fmt.Fprintf(&b, "\n- %s: %d of %d lights on", r.Name, r.LightsOn, len(r.Lights))
+		if r.Unreachable > 0 {
+			fmt.Fprintf(&b, ", %d unreachable", r.Unreachable)
+		}
 	}
 	if len(unreachable) > 0 {
 		fmt.Fprintf(&b, "\nUnreachable: %s.", strings.Join(unreachable, ", "))
