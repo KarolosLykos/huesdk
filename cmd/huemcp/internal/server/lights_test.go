@@ -9,7 +9,7 @@ func TestGetHome(t *testing.T) {
 	cs, _ := setup(t, nil, Options{})
 	text, out := mustCall(t, cs, "get_home", nil)
 
-	for _, want := range []string{"2 rooms, 1 zones, 3 lights (2 on)", "Living room: 1 of 2 lights on", "Unreachable: Plug"} {
+	for _, want := range []string{"2 rooms, 1 zones, 3 lights (1 on)", "Living room: 1 of 2 lights on", "Kitchen: 0 of 1 lights on, 1 unreachable", "Unreachable: Plug"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("summary missing %q:\n%s", want, text)
 		}
@@ -20,8 +20,8 @@ func TestGetHome(t *testing.T) {
 		t.Fatalf("got %d rooms, want 2", len(rooms))
 	}
 	kitchen := rooms[0].(map[string]any) // sorted by name: Kitchen, Living room
-	if kitchen["name"] != "Kitchen" || kitchen["unreachable"] != float64(1) {
-		t.Errorf("kitchen = %v, want 1 unreachable", kitchen)
+	if kitchen["name"] != "Kitchen" || kitchen["unreachable"] != float64(1) || kitchen["lights_on"] != float64(0) {
+		t.Errorf("kitchen = %v, want 1 unreachable and none counted as on", kitchen)
 	}
 
 	lights := map[string]map[string]any{}
