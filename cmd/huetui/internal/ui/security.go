@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/table"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/table"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -247,7 +247,7 @@ func (cp *cameraPicker) handleKey(k string) {
 		cp.cursor = max(0, cp.cursor-1)
 	case "down", "j":
 		cp.cursor = min(len(cp.options)-1, cp.cursor+1)
-	case " ":
+	case "space":
 		if len(cp.options) > 0 {
 			id := cp.options[cp.cursor].candidateID
 			cp.selected[id] = !cp.selected[id]
@@ -319,7 +319,7 @@ func (p *motionAreaCreatePage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, pop
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if p.saving {
 			return p, nil
 		}
@@ -379,6 +379,13 @@ func (p *motionAreaCreatePage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 	}
 	return p, nil
+}
+
+func (p *motionAreaCreatePage) activeInput() *textinput.Model {
+	if p.step == 0 && !p.saving {
+		return &p.nameInput
+	}
+	return nil
 }
 
 func (p *motionAreaCreatePage) View() string {
@@ -459,7 +466,7 @@ func (p *motionAreaDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if p.busy {
 			return p, nil
 		}
@@ -474,7 +481,7 @@ func (p *motionAreaDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 	return p, nil
 }
 
-func (p *motionAreaDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *motionAreaDetailPage) handleKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		return p, pop
@@ -482,7 +489,7 @@ func (p *motionAreaDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 		p.focus = 0
 	case "down", "j":
 		p.focus = 1
-	case " ":
+	case "space":
 		on := !p.area.Enabled
 		return p, p.send(huesdk.MotionAreaConfigurationUpdate{Enabled: &on})
 	case "r":
@@ -516,7 +523,7 @@ func (p *motionAreaDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 	return p, nil
 }
 
-func (p *motionAreaDetailPage) handleRenameKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *motionAreaDetailPage) handleRenameKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		p.renaming = false
@@ -534,7 +541,7 @@ func (p *motionAreaDetailPage) handleRenameKey(msg tea.KeyMsg) (page, tea.Cmd) {
 	return p, cmd
 }
 
-func (p *motionAreaDetailPage) handlePickKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *motionAreaDetailPage) handlePickKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		p.picking = false
@@ -551,6 +558,13 @@ func (p *motionAreaDetailPage) handlePickKey(msg tea.KeyMsg) (page, tea.Cmd) {
 		p.cameras.handleKey(msg.String())
 	}
 	return p, nil
+}
+
+func (p *motionAreaDetailPage) activeInput() *textinput.Model {
+	if p.renaming && !p.busy {
+		return &p.nameInput
+	}
+	return nil
 }
 
 func (p *motionAreaDetailPage) View() string {

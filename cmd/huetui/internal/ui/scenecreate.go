@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -79,7 +79,7 @@ func (p *sceneCreatePage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, pop
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if p.saving {
 			return p, nil
 		}
@@ -91,7 +91,7 @@ func (p *sceneCreatePage) Update(msg tea.Msg) (page, tea.Cmd) {
 	return p, nil
 }
 
-func (p *sceneCreatePage) handlePickKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *sceneCreatePage) handlePickKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		return p, pop
@@ -115,7 +115,7 @@ func (p *sceneCreatePage) handlePickKey(msg tea.KeyMsg) (page, tea.Cmd) {
 	return p, nil
 }
 
-func (p *sceneCreatePage) handleNameKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *sceneCreatePage) handleNameKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		p.step = 0
@@ -138,6 +138,13 @@ func (p *sceneCreatePage) handleNameKey(msg tea.KeyMsg) (page, tea.Cmd) {
 	var cmd tea.Cmd
 	p.nameInput, cmd = p.nameInput.Update(msg)
 	return p, cmd
+}
+
+func (p *sceneCreatePage) activeInput() *textinput.Model {
+	if p.step == 1 && !p.saving {
+		return &p.nameInput
+	}
+	return nil
 }
 
 func (p *sceneCreatePage) View() string {

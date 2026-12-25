@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -120,17 +120,17 @@ func (p *groupDetailPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return p.handleKey(msg)
 	}
 	return p, nil
 }
 
-func (p *groupDetailPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *groupDetailPage) handleKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		return p, pop
-	case " ":
+	case "space":
 		if !p.found || p.on == nil || p.toggling {
 			return p, nil
 		}

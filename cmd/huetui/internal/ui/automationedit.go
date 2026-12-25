@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/textarea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -129,11 +129,13 @@ type configEditorPage struct {
 
 func newConfigEditorPage(client *huesdk.Client, id, scriptID, name, scriptName string, schema, config json.RawMessage) *configEditorPage {
 	ta := textarea.New()
+	ta.SetStyles(textarea.DefaultStyles(hasDarkBackground))
 	ta.ShowLineNumbers = false
 	ta.MaxHeight = 0
 	ta.CharLimit = 0
 	ta.Prompt = "│ "
 	ta.SetValue(valueOr(prettyJSON(config), "{}"))
+	ta.MoveToBegin() // SetValue leaves the cursor, and so the view, at the end
 	ta.Focus()
 	return &configEditorPage{
 		client: client, id: id, scriptID: scriptID, name: name, script: scriptName,
@@ -175,7 +177,15 @@ func (p *configEditorPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, pop
 
-	case tea.KeyMsg:
+	case tea.PasteMsg:
+		if p.saving || p.showSchema {
+			return p, nil
+		}
+		var cmd tea.Cmd
+		p.editor, cmd = p.editor.Update(msg)
+		return p, cmd
+
+	case tea.KeyPressMsg:
 		if p.saving {
 			return p, nil
 		}
@@ -282,7 +292,7 @@ func newAutomationCreatePage(client *huesdk.Client, scripts []automationScript) 
 func (p *automationCreatePage) Title() string { return "Automations › New automation" }
 
 func (p *automationCreatePage) Update(msg tea.Msg) (page, tea.Cmd) {
-	key, ok := msg.(tea.KeyMsg)
+	key, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return p, nil
 	}
@@ -332,6 +342,13 @@ func (p *automationCreatePage) Update(msg tea.Msg) (page, tea.Cmd) {
 	var cmd tea.Cmd
 	p.nameInput, cmd = p.nameInput.Update(key)
 	return p, cmd
+}
+
+func (p *automationCreatePage) activeInput() *textinput.Model {
+	if p.step == 1 {
+		return &p.nameInput
+	}
+	return nil
 }
 
 func (p *automationCreatePage) View() string {
@@ -387,7 +404,7 @@ type choicePage struct {
 func (p *choicePage) Title() string { return p.title }
 
 func (p *choicePage) Update(msg tea.Msg) (page, tea.Cmd) {
-	if key, ok := msg.(tea.KeyMsg); ok {
+	if key, ok := msg.(tea.KeyPressMsg); ok {
 		switch key.String() {
 		case "esc":
 			return p, pop

@@ -5,10 +5,12 @@
 package ui
 
 import (
-	"github.com/charmbracelet/bubbles/spinner"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"os"
+
+	"charm.land/bubbles/v2/spinner"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -71,8 +73,7 @@ func New() Model {
 	ti.Placeholder = "192.168.1.10"
 	ti.Prompt = "bridge address> "
 	ti.CharLimit = 64
-	ti.PromptStyle = lipgloss.NewStyle().Foreground(hueAmber)
-	ti.Cursor.Style = lipgloss.NewStyle().Foreground(huePink)
+	styleInput(&ti)
 
 	return Model{
 		state:     stateLoadingConfig,
@@ -90,7 +91,7 @@ func (m Model) Init() tea.Cmd {
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// ctrl+c always quits immediately, regardless of state or whether a
 	// text field is focused -- the one truly global keybinding.
-	if key, ok := msg.(tea.KeyMsg); ok && key.String() == "ctrl+c" {
+	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == "ctrl+c" {
 		return m, tea.Quit
 	}
 
@@ -169,7 +170,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 
-	case tea.KeyMsg:
+	case tea.PasteMsg:
+		if m.state == stateManualAddr {
+			var cmd tea.Cmd
+			m.addrInput, cmd = m.addrInput.Update(msg)
+			return m, cmd
+		}
+
+	case tea.KeyPressMsg:
 		if m.state != stateApp {
 			return m.handleLoginKey(msg)
 		}
@@ -181,7 +189,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) handleLoginKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) handleLoginKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.state == stateManualAddr {
 		switch msg.String() {
 		case "esc":
@@ -205,7 +213,9 @@ func (m Model) handleLoginKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) View() string {
+func (m Model) View() tea.View { return tea.NewView(m.render()) }
+
+func (m Model) render() string {
 	switch m.state {
 	case stateLoadingConfig:
 		return frame(m.width, "", "  "+m.spinner.View()+" checking for a saved connection...")
@@ -231,6 +241,7 @@ func (m Model) View() string {
 
 // Run starts the Bubble Tea program and blocks until it exits.
 func Run() error {
+	hasDarkBackground = lipgloss.HasDarkBackground(os.Stdin, os.Stdout)
 	p := tea.NewProgram(New())
 	_, err := p.Run()
 	return err

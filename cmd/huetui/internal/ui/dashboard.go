@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/karoloslykos/huesdk"
 )
@@ -294,8 +294,17 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 		}
 		return nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return d.handleKey(msg)
+
+	case tea.PasteMsg:
+		if p, ok := d.stack[len(d.stack)-1].(typingPage); ok {
+			if input := p.activeInput(); input != nil {
+				var cmd tea.Cmd
+				*input, cmd = input.Update(msg)
+				return cmd
+			}
+		}
 	}
 
 	return d.updateTop(msg)
@@ -319,7 +328,7 @@ func (d *dashboard) updateTop(msg tea.Msg) tea.Cmd {
 	return cmd
 }
 
-func (d *dashboard) handleKey(msg tea.KeyMsg) tea.Cmd {
+func (d *dashboard) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 	// A pushed page owns the keyboard, whichever pane had focus when it
 	// was pushed (the Bridge row's "i" pushes from the sidebar) -- and
 	// that includes the global keys: the page may be typing into a text
@@ -775,7 +784,7 @@ func (d *dashboard) View() string {
 func (d *dashboard) renderHeader() string {
 	style := appBorderStyle.Align(lipgloss.Center)
 	if inner := d.width - 6; inner > 20 {
-		style = style.Width(d.width - 2)
+		style = style.Width(d.width)
 	}
 	content := lipgloss.JoinVertical(lipgloss.Center, subtitleStyle.Render(hueLogoPhilips), renderSpectrumArt(hueLogoArt))
 	return style.Render(content)

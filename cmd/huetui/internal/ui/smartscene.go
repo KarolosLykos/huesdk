@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -180,7 +180,7 @@ func (p *scheduleEditorPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, pop
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if p.saving {
 			return p, nil
 		}
@@ -192,7 +192,7 @@ func (p *scheduleEditorPage) Update(msg tea.Msg) (page, tea.Cmd) {
 	return p, nil
 }
 
-func (p *scheduleEditorPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *scheduleEditorPage) handleKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	rows := p.rows()
 	p.focus = min(p.focus, len(rows)-1)
 	row := rows[p.focus]
@@ -228,7 +228,7 @@ func (p *scheduleEditorPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 			p.dayCur = (p.dayCur + 6) % 7
 		case "right", "l":
 			p.dayCur = (p.dayCur + 1) % 7
-		case " ":
+		case "space":
 			g.Recurrence = toggleDay(g.Recurrence, weekdayOrder[p.dayCur])
 		case "d":
 			p.schedule = append(p.schedule[:row.group:row.group], p.schedule[row.group+1:]...)
@@ -310,14 +310,14 @@ func (p *scheduleEditorPage) startEditing(row editorRow) {
 
 const slotStepMinutes = 15
 
-func (p *scheduleEditorPage) handleSlotKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *scheduleEditorPage) handleSlotKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	d := p.editing
 	switch msg.String() {
 	case "esc":
 		p.editing = nil
 	case "up", "k", "down", "j":
 		d.focus = 1 - d.focus
-	case " ":
+	case "space":
 		if d.focus == 0 {
 			d.sunset = !d.sunset
 		}
@@ -504,7 +504,7 @@ func newSmartSceneCreatePage(client *huesdk.Client, groups []smartSceneGroup) *s
 func (p *smartSceneCreatePage) Title() string { return "Automations › New smart scene" }
 
 func (p *smartSceneCreatePage) Update(msg tea.Msg) (page, tea.Cmd) {
-	key, ok := msg.(tea.KeyMsg)
+	key, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return p, nil
 	}
@@ -547,6 +547,13 @@ func (p *smartSceneCreatePage) Update(msg tea.Msg) (page, tea.Cmd) {
 	var cmd tea.Cmd
 	p.nameInput, cmd = p.nameInput.Update(key)
 	return p, cmd
+}
+
+func (p *smartSceneCreatePage) activeInput() *textinput.Model {
+	if p.step == 1 {
+		return &p.nameInput
+	}
+	return nil
 }
 
 func (p *smartSceneCreatePage) View() string {

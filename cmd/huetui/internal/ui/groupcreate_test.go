@@ -3,13 +3,12 @@ package ui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/karoloslykos/huesdk"
 )
 
 func typeString(p page, s string) {
 	for _, r := range s {
-		p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		p.Update(key(string(r)))
 	}
 }
 
@@ -21,10 +20,10 @@ func TestGroupCreatePage_ChildrenDedupesByDevice(t *testing.T) {
 	}
 	p := newGroupCreatePage(nil, groupZone, lights)
 	typeString(p, "Upstairs")
-	p.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	p.Update(key("enter"))
 	for range lights {
-		p.Update(tea.KeyMsg{Type: tea.KeySpace, Runes: []rune(" ")})
-		p.Update(tea.KeyMsg{Type: tea.KeyDown})
+		p.Update(key("space"))
+		p.Update(key("down"))
 	}
 
 	got := p.children()
@@ -39,8 +38,8 @@ func TestGroupCreatePage_ChildrenDedupesByDevice(t *testing.T) {
 func TestGroupCreatePage_SubmitNeedsSelection(t *testing.T) {
 	p := newGroupCreatePage(nil, groupRoom, []huesdk.Light{{ID: "l1", Owner: huesdk.ResourceRef{RID: "d"}}})
 	typeString(p, "Den")
-	p.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	if _, cmd := p.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil || p.saving {
+	p.Update(key("enter"))
+	if _, cmd := p.Update(key("enter")); cmd != nil || p.saving {
 		t.Error("submitting with nothing selected should not start a create")
 	}
 }
@@ -60,7 +59,7 @@ func TestCategoryPage_NewZoneOffersEveryLight(t *testing.T) {
 		want int
 	}{{tabRooms, 1}, {tabZones, 2}} {
 		p.active = tc.tab
-		_, cmd := p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
+		_, cmd := p.Update(key("n"))
 		gp := cmd().(pushMsg).page.(*groupCreatePage)
 		if len(gp.candidates) != tc.want {
 			t.Errorf("%s: %d candidates, want %d", tc.tab.label(), len(gp.candidates), tc.want)

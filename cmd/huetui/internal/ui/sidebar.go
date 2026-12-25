@@ -3,8 +3,8 @@ package ui
 import (
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 // sidebarItem is one row in the sidebar: the Bridge entry, plus the
@@ -76,7 +76,7 @@ func newSidebar() sidebar { return sidebar{} }
 
 func (s *sidebar) Resize(width int) { s.width = width }
 
-func (s *sidebar) handleKey(msg tea.KeyMsg) {
+func (s *sidebar) handleKey(msg tea.KeyPressMsg) {
 	switch msg.String() {
 	case "up", "k":
 		if s.cursor > 0 {

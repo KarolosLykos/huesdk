@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/progress"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/progress"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/karoloslykos/huesdk"
-	"github.com/muesli/termenv"
 )
 
 // Every bar in huetui is a bubbles/progress bar rendered statically via
@@ -15,8 +15,8 @@ import (
 // flavors, and which one a caller needs depends only on where the bar
 // ends up:
 //
-//   - inside a bubbles/table cell: plain (termenv.Ascii, no escape
-//     codes at all). The table measures and truncates cells by width,
+//   - inside a bubbles/table cell: plain (stripped of every escape
+//     code). The table measures and truncates cells by width,
 //     and escape codes inside a cell got mis-measured there before, so
 //     table bars stay plain text exactly as the old hand-rolled bars were.
 //   - anywhere else (a detail page's View, joined as a plain string):
@@ -26,14 +26,26 @@ const (
 	detailBarWidth = 25 // 20 bar cells + " 100%"
 )
 
+// newBar is a progress bar in huetui's look: whole-block cells (bubbles
+// defaults to half blocks) and a muted empty part.
+func newBar(width int, opts ...progress.Option) progress.Model {
+	opts = append([]progress.Option{
+		progress.WithWidth(width),
+		progress.WithFillCharacters(progress.DefaultFullCharFullBlock, progress.DefaultEmptyCharBlock),
+	}, opts...)
+	bar := progress.New(opts...)
+	bar.EmptyColor = hueMuted
+	return bar
+}
+
 // dimmingBar renders a brightness level for a table cell, or "--" for
 // lights/groups that don't support dimming.
 func dimmingBar(d *huesdk.Dimming) string {
 	if d == nil {
 		return "--"
 	}
-	bar := progress.New(progress.WithWidth(tableBarWidth), progress.WithColorProfile(termenv.Ascii))
-	return bar.ViewAs(d.Brightness / 100)
+	bar := newBar(tableBarWidth)
+	return ansi.Strip(bar.ViewAs(d.Brightness / 100))
 }
 
 // brightnessMeter is dimmingBar's colored, wider counterpart for detail
@@ -42,12 +54,10 @@ func brightnessMeter(d *huesdk.Dimming) string {
 	if d == nil {
 		return "--"
 	}
-	bar := progress.New(
-		progress.WithWidth(detailBarWidth),
-		progress.WithSolidFill(adaptiveHex(hueAmber)),
-		progress.WithColorProfile(lipgloss.ColorProfile()),
+	bar := newBar(
+		detailBarWidth,
+		progress.WithColors(hueAmber),
 	)
-	bar.EmptyColor = adaptiveHex(hueMuted)
 	return bar.ViewAs(d.Brightness / 100)
 }
 
@@ -56,13 +66,11 @@ func brightnessMeter(d *huesdk.Dimming) string {
 // so the bar itself reads as a color temperature, plus its Kelvin
 // equivalent.
 func renderTemperatureBar(mirek int) string {
-	bar := progress.New(
-		progress.WithWidth(20),
+	bar := newBar(
+		20,
 		progress.WithoutPercentage(),
-		progress.WithGradient("#9CC9FF", "#FFB366"),
-		progress.WithColorProfile(lipgloss.ColorProfile()),
+		progress.WithColors(lipgloss.Color("#9CC9FF"), lipgloss.Color("#FFB366")),
 	)
-	bar.EmptyColor = adaptiveHex(hueMuted)
 	warmth := float64(mirek-mirekCool) / float64(mirekWarm-mirekCool)
 	return fmt.Sprintf("cool %s warm  (%dK)", bar.ViewAs(warmth), mirekToKelvin(mirek))
 }
@@ -73,13 +81,11 @@ func sensitivityBar(level, maxLevel int) string {
 	if maxLevel <= 0 {
 		return "—"
 	}
-	bar := progress.New(
-		progress.WithWidth(maxLevel),
+	bar := newBar(
+		maxLevel,
 		progress.WithoutPercentage(),
-		progress.WithSolidFill(adaptiveHex(hueAmber)),
-		progress.WithColorProfile(lipgloss.ColorProfile()),
+		progress.WithColors(hueAmber),
 	)
-	bar.EmptyColor = adaptiveHex(hueMuted)
 	return fmt.Sprintf("%s %d/%d", bar.ViewAs(float64(level)/float64(maxLevel)), level, maxLevel)
 }
 
@@ -105,26 +111,14 @@ func renderHueBar(hue float64) string {
 // renderSaturationBar fills to sat, blending from a washed-out to a
 // fully saturated version of the current hue.
 func renderSaturationBar(hue, sat float64) string {
-	bar := progress.New(
-		progress.WithWidth(detailBarWidth),
-		progress.WithGradient(hueSatHex(hue, 0.1), hueSatHex(hue, 1)),
-		progress.WithColorProfile(lipgloss.ColorProfile()),
+	bar := newBar(
+		detailBarWidth,
+		progress.WithColors(lipgloss.Color(hueSatHex(hue, 0.1)), lipgloss.Color(hueSatHex(hue, 1))),
 	)
-	bar.EmptyColor = adaptiveHex(hueMuted)
 	return bar.ViewAs(sat)
 }
 
 // colorSwatch is a two-cell block of the given color.
 func colorSwatch(hex string) string {
 	return lipgloss.NewStyle().Background(lipgloss.Color(hex)).Render("  ")
-}
-
-// adaptiveHex picks the light- or dark-background variant of c, for
-// APIs (like progress) that take a single hex string rather than a
-// lipgloss color.
-func adaptiveHex(c lipgloss.AdaptiveColor) string {
-	if lipgloss.HasDarkBackground() {
-		return c.Dark
-	}
-	return c.Light
 }

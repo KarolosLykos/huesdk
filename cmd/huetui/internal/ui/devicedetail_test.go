@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/karoloslykos/huesdk"
 )
@@ -48,8 +47,8 @@ func TestDeviceDetailPage_ModeCommitsOnMove(t *testing.T) {
 	})
 	snap := deviceSnapshot(t)
 	p := newDeviceDetailPage(client, snap.devices[0], snap)
-	p.Update(tea.KeyMsg{Type: tea.KeyDown})
-	_, cmd := p.Update(tea.KeyMsg{Type: tea.KeyRight})
+	p.Update(key("down"))
+	_, cmd := p.Update(key("right"))
 	if cmd == nil {
 		t.Fatal("←/→ on a mode row didn't send")
 	}
@@ -70,8 +69,8 @@ func TestDeviceDetailPage_ModeCommitsOnMove(t *testing.T) {
 func TestDeviceDetailPage_SoundPicksWithoutSending(t *testing.T) {
 	snap := deviceSnapshot(t)
 	p := newDeviceDetailPage(nil, snap.devices[1], snap)
-	p.Update(tea.KeyMsg{Type: tea.KeyDown})
-	if _, cmd := p.Update(tea.KeyMsg{Type: tea.KeyRight}); cmd != nil {
+	p.Update(key("down"))
+	if _, cmd := p.Update(key("right")); cmd != nil {
 		t.Error("scrolling chime sounds sent a request; only enter should")
 	}
 	if p.settings[0].current() != "bleep" {
@@ -82,7 +81,7 @@ func TestDeviceDetailPage_SoundPicksWithoutSending(t *testing.T) {
 	if p.settings[0].current() != "bleep" {
 		t.Error("a resync reset the uncommitted pick")
 	}
-	if _, cmd := p.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd == nil {
+	if _, cmd := p.Update(key("enter")); cmd == nil {
 		t.Error("enter on a sound row didn't send")
 	}
 }
@@ -90,9 +89,9 @@ func TestDeviceDetailPage_SoundPicksWithoutSending(t *testing.T) {
 func TestDeviceDetailPage_Rename(t *testing.T) {
 	snap := deviceSnapshot(t)
 	p := newDeviceDetailPage(nil, snap.devices[0], snap)
-	p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	p.Update(key("r"))
 	typeString(p, " 2")
-	if _, cmd := p.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd == nil {
+	if _, cmd := p.Update(key("enter")); cmd == nil {
 		t.Fatal("rename didn't submit")
 	}
 

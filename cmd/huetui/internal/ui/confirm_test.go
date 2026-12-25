@@ -5,14 +5,14 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
 func TestConfirmPage_EscPopsWithoutConfirming(t *testing.T) {
 	fired := false
 	p := newConfirmPage("t", "sure?", func() tea.Msg { fired = true; return nil })
-	_, cmd := p.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	_, cmd := p.Update(key("esc"))
 	if _, ok := cmd().(popMsg); !ok {
 		t.Error("esc didn't pop")
 	}
@@ -23,7 +23,7 @@ func TestConfirmPage_EscPopsWithoutConfirming(t *testing.T) {
 
 func TestConfirmPage_OtherKeysDoNothing(t *testing.T) {
 	p := newConfirmPage("t", "sure?", nil)
-	if _, cmd := p.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
+	if _, cmd := p.Update(key("enter")); cmd != nil {
 		t.Error("enter should not confirm a destructive action")
 	}
 }
@@ -41,7 +41,7 @@ func TestDashboard_ConfirmedDeleteRemovesAndLogs(t *testing.T) {
 	d.syncCategoryFromSidebar()
 	d.focus = focusMain
 
-	d.Update(d.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})())
+	d.Update(d.Update(key("d"))())
 	if _, ok := d.stack[len(d.stack)-1].(*confirmPage); !ok {
 		t.Fatalf("top of stack = %T, want *confirmPage", d.stack[len(d.stack)-1])
 	}
@@ -108,7 +108,7 @@ func TestCategoryPage_DeviceKeys(t *testing.T) {
 	p := newCategoryPage(nil, snap, 110, 40)
 	p.active = tabDevices
 	press := func(k string) tea.Cmd {
-		_, cmd := p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)})
+		_, cmd := p.Update(key(k))
 		return cmd
 	}
 
@@ -124,7 +124,7 @@ func TestCategoryPage_DeviceKeys(t *testing.T) {
 	if !ok || !strings.Contains(pm.page.View(), `Delete device "Lamp"?`) {
 		t.Error("d on a regular device didn't push the confirm page")
 	}
-	if _, cmd := p.Update(tea.KeyMsg{Type: tea.KeySpace, Runes: []rune(" ")}); cmd == nil {
+	if _, cmd := p.Update(key("space")); cmd == nil {
 		t.Error("space on a device didn't start identify")
 	}
 }

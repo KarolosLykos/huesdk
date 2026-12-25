@@ -76,7 +76,7 @@ func TestEntertainmentCreate(t *testing.T) {
 	if cmd := press(p, "enter"); cmd != nil || !strings.Contains(p.message, "at least one light") {
 		t.Fatal("creating with no lights should be refused")
 	}
-	press(p, " ", "down", " ")
+	press(p, "space", "down", "space")
 	cmd := press(p, "enter")
 	if cmd == nil {
 		t.Fatal("create didn't send")
@@ -133,7 +133,7 @@ func TestEntertainmentDetail_EditMembers(t *testing.T) {
 	if p.mode != modeMembers || !p.picker.selected["e1"] {
 		t.Fatal("member editor didn't open with current members selected")
 	}
-	press(p, " ") // deselect e1 -> none
+	press(p, "space") // deselect e1 -> none
 	if cmd := press(p, "enter"); cmd != nil {
 		t.Error("saving an area with no lights should be refused")
 	}

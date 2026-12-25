@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/table"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/table"
+	tea "charm.land/bubbletea/v2"
 	"github.com/karoloslykos/huesdk"
 )
 
@@ -450,7 +450,7 @@ func (p *categoryPage) Update(msg tea.Msg) (page, tea.Cmd) {
 		}
 		return p, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return p.handleKey(msg)
 	}
 	return p, nil
@@ -495,7 +495,7 @@ func (p *categoryPage) handleGroupToggled(msg groupToggledMsg) tea.Cmd {
 	return nil
 }
 
-func (p *categoryPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
+func (p *categoryPage) handleKey(msg tea.KeyPressMsg) (page, tea.Cmd) {
 	switch msg.String() {
 	case "n":
 		switch p.active {
@@ -527,7 +527,7 @@ func (p *categoryPage) handleKey(msg tea.KeyMsg) (page, tea.Cmd) {
 		return p, p.openDetail()
 	case "i":
 		return p, p.openInfo()
-	case " ":
+	case "space":
 		return p, p.quickAction()
 	default:
 		return p, p.delegateToActiveTable(msg)

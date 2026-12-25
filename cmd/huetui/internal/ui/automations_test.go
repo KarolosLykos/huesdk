@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/karoloslykos/huesdk"
 )
@@ -141,7 +140,7 @@ func TestAutomationsCategory_KeysAndDelete(t *testing.T) {
 	cat := d.stack[0].(*categoryPage)
 
 	cat.automations.SetCursor(2)
-	pm := d.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})().(pushMsg)
+	pm := d.Update(key("d"))().(pushMsg)
 	if !strings.Contains(pm.page.View(), `Delete smart scene "Natural light"?`) {
 		t.Errorf("confirm prompt = %q", pm.page.View())
 	}
@@ -163,9 +162,9 @@ func TestAutomationDetailPage(t *testing.T) {
 	if !strings.Contains(v, "Mon-Fri: 07:00 Energize") || !strings.Contains(v, "space start/stop") {
 		t.Errorf("View() =\n%s", v)
 	}
-	p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	p.Update(key("r"))
 	typeString(p, "!")
-	if _, cmd := p.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd == nil {
+	if _, cmd := p.Update(key("enter")); cmd == nil {
 		t.Error("rename didn't submit")
 	}
 }

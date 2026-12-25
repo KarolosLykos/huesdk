@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/karoloslykos/huesdk"
 )
@@ -43,7 +42,7 @@ func TestLightDetailPage_HueWrapsAndSaturationClamps(t *testing.T) {
 	p.hue, p.sat = 5, 0.98
 
 	focusRow(t, p, rowHue)
-	if _, cmd := p.Update(tea.KeyMsg{Type: tea.KeyLeft}); cmd == nil {
+	if _, cmd := p.Update(key("left")); cmd == nil {
 		t.Error("hue step didn't send an update")
 	}
 	if p.hue != 355 {
@@ -51,7 +50,7 @@ func TestLightDetailPage_HueWrapsAndSaturationClamps(t *testing.T) {
 	}
 
 	focusRow(t, p, rowSaturation)
-	p.Update(tea.KeyMsg{Type: tea.KeyRight})
+	p.Update(key("right"))
 	if p.sat != 1 {
 		t.Errorf("saturation = %v, want clamped to 1", p.sat)
 	}
@@ -61,7 +60,7 @@ func TestLightDetailPage_PresetSyncsHueSat(t *testing.T) {
 	p := newLightDetailPage(nil, colorLight(t))
 	focusRow(t, p, rowColorPresets)
 	for colorPresets[p.presetIdx].Name != "Blue" {
-		p.Update(tea.KeyMsg{Type: tea.KeyRight})
+		p.Update(key("right"))
 	}
 	if p.hue < 200 || p.hue > 230 {
 		t.Errorf("hue after picking Blue = %.0f, want ~211", p.hue)
@@ -69,7 +68,6 @@ func TestLightDetailPage_PresetSyncsHueSat(t *testing.T) {
 }
 
 func TestLightDetailPage_ViewShowsAdvancedRows(t *testing.T) {
-	withTrueColor(t)
 	v := ansi.Strip(newLightDetailPage(nil, colorLight(t)).View())
 	for _, s := range []string{"Hue:", "Saturation:", "°"} {
 		if !strings.Contains(v, s) {
@@ -82,7 +80,6 @@ func TestLightDetailPage_ViewShowsAdvancedRows(t *testing.T) {
 }
 
 func TestOnStateIndicator(t *testing.T) {
-	withTrueColor(t)
 	on := onStateIndicator(&huesdk.OnState{On: true}, false)
 	if !strings.Contains(on, "\x1b[") || ansi.Strip(on) != "● on" {
 		t.Errorf("onStateIndicator(on) = %q", on)
