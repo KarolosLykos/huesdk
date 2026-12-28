@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/karoloslykos/huesdk"
@@ -30,18 +31,6 @@ func TestDeviceRoom(t *testing.T) {
 	}
 }
 
-func TestDeviceZones(t *testing.T) {
-	zones := []huesdk.Zone{
-		{ID: "zoneA", Children: []huesdk.ResourceRef{{RID: "dev1", RType: "device"}}},
-		{ID: "zoneB", Children: []huesdk.ResourceRef{{RID: "dev1", RType: "device"}}},
-	}
-
-	got := deviceZones(zones)
-	if len(got["dev1"]) != 2 {
-		t.Fatalf("deviceZones()[dev1] = %v, want 2 zones", got["dev1"])
-	}
-}
-
 func TestRoomLightsAndUnassigned(t *testing.T) {
 	lights := []huesdk.Light{
 		{ID: "l1", Owner: huesdk.ResourceRef{RID: "dev1"}},
@@ -64,12 +53,54 @@ func TestRoomLightsAndUnassigned(t *testing.T) {
 func TestZoneLights(t *testing.T) {
 	lights := []huesdk.Light{
 		{ID: "l1", Owner: huesdk.ResourceRef{RID: "dev1"}},
+		{ID: "l2", Owner: huesdk.ResourceRef{RID: "dev2"}},
 	}
-	byDevice := map[string][]string{"dev1": {"zoneA", "zoneB"}}
+	zones := []huesdk.Zone{
+		{ID: "lights", Children: []huesdk.ResourceRef{{RID: "l1", RType: "light"}, {RID: "l2", RType: "light"}}},
+		{ID: "device", Children: []huesdk.ResourceRef{{RID: "dev1", RType: "device"}}},
+		{ID: "both", Children: []huesdk.ResourceRef{{RID: "l1", RType: "light"}, {RID: "dev1", RType: "device"}}},
+		{ID: "empty"},
+	}
 
-	grouped := zoneLights(lights, byDevice)
-	if len(grouped["zoneA"]) != 1 || len(grouped["zoneB"]) != 1 {
-		t.Fatalf("zoneLights() = %v, want l1 in both zoneA and zoneB", grouped)
+	grouped := zoneLights(lights, zones)
+	for zone, want := range map[string]int{"lights": 2, "device": 1, "both": 1, "empty": 0} {
+		if got := len(grouped[zone]); got != want {
+			t.Errorf("zone %q has %d lights, want %d", zone, got, want)
+		}
+	}
+}
+
+// TestZoneMembersReachEveryScreen checks the places that show or use a
+// zone's lights, with its members listed as lights, like a real bridge.
+func TestZoneMembersReachEveryScreen(t *testing.T) {
+	snap := snapshot{
+		lights: []huesdk.Light{
+			{ID: "l1", Metadata: lightMeta("Sofa"), Owner: huesdk.ResourceRef{RID: "d1", RType: "device"}},
+			{ID: "l2", Metadata: lightMeta("Shelf"), Owner: huesdk.ResourceRef{RID: "d2", RType: "device"}},
+		},
+		zones: []huesdk.Zone{{
+			ID: "z1", Metadata: huesdk.Metadata{Name: "Downstairs"},
+			Children: []huesdk.ResourceRef{{RID: "l1", RType: "light"}, {RID: "l2", RType: "light"}},
+		}},
+	}
+	d := newDashboard(nil, "192.168.1.23", snap, 110, 38)
+	d.sidebar.cursor = int(sidebarZones)
+	d.syncCategoryFromSidebar()
+	cat := d.stack[0].(*categoryPage)
+
+	if row := cat.zones.Rows()[0]; row[len(row)-1] != "2" {
+		t.Errorf("zones table row = %q, want 2 lights in the last column", row)
+	}
+	if choices := sceneGroupChoices(cat.snap, cat.roomMembers, cat.zoneMembers); len(choices) != 1 || len(choices[0].members) != 2 {
+		t.Errorf("scene group choices = %+v, want Downstairs with 2 lights", choices)
+	}
+
+	d.focus = focusMain
+	if cmd := d.Update(key("enter")); cmd != nil {
+		d.Update(cmd())
+	}
+	if out := d.View(); !strings.Contains(out, "Sofa") || !strings.Contains(out, "Shelf") {
+		t.Errorf("zone page doesn't list its lights:\n%s", out)
 	}
 }
 

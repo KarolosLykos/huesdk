@@ -112,18 +112,17 @@ type categoryPage struct {
 	snap   snapshot
 
 	// derived from snap by setSnapshot
-	unreachable   map[string]bool // device IDs, see unreachableDevices
-	roomByDevice  map[string]string
-	zonesByDevice map[string][]string
-	roomMembers   map[string][]huesdk.Light
-	zoneMembers   map[string][]huesdk.Light
-	unassigned    []huesdk.Light
-	roomNameByID  map[string]string
-	zoneNameByID  map[string]string
-	sensorRows    []sensorRow
-	autoRows      []automationRow
-	securityRows  []securityRow
-	systemRows    []systemRow
+	unreachable  map[string]bool // device IDs, see unreachableDevices
+	roomByDevice map[string]string
+	roomMembers  map[string][]huesdk.Light
+	zoneMembers  map[string][]huesdk.Light
+	unassigned   []huesdk.Light
+	roomNameByID map[string]string
+	zoneNameByID map[string]string
+	sensorRows   []sensorRow
+	autoRows     []automationRow
+	securityRows []securityRow
+	systemRows   []systemRow
 
 	active         tabKind
 	rooms          simpleTable
@@ -203,9 +202,8 @@ func (p *categoryPage) setSnapshot(snap snapshot) {
 	p.unreachable = unreachableDevices(snap)
 	p.lights.SetUnreachable(p.unreachable)
 	p.roomByDevice = deviceRoom(snap.rooms)
-	p.zonesByDevice = deviceZones(snap.zones)
 	p.roomMembers = roomLights(snap.lights, p.roomByDevice)
-	p.zoneMembers = zoneLights(snap.lights, p.zonesByDevice)
+	p.zoneMembers = zoneLights(snap.lights, snap.zones)
 	p.unassigned = unassignedLights(snap.lights, p.roomByDevice)
 
 	p.roomNameByID = make(map[string]string, len(snap.rooms))
