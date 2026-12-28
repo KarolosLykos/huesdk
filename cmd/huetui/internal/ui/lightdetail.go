@@ -17,6 +17,7 @@ type lightUpdatedMsg struct {
 
 func updateLightCmd(client *huesdk.Client, id string, update huesdk.LightUpdate) tea.Cmd {
 	return func() tea.Msg {
+		ownChanges.record(client, "light", id, update)
 		_, err := client.UpdateLight(context.Background(), id, update)
 		err, unconfirmed := splitUnreachable(err)
 		return lightUpdatedMsg{id: id, err: err, unconfirmed: unconfirmed}
