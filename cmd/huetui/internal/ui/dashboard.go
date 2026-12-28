@@ -152,7 +152,7 @@ func (d *dashboard) Update(msg tea.Msg) tea.Cmd {
 		return nil
 
 	case eventMsg:
-		d.log.appendAll(logEntriesForEvent(d.snap, msg.event))
+		d.log.appendAll(logEntriesForEvent(d.client, d.snap, msg.event))
 		d.applyEvent(msg.event)
 		d.resyncStack()
 		return waitForBridgeEvent(d.events, d.errs)

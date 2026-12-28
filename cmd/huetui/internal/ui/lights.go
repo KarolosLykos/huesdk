@@ -21,7 +21,9 @@ type lightToggledMsg struct {
 func toggleLightCmd(client *huesdk.Client, id string, on bool) tea.Cmd {
 	return func() tea.Msg {
 		onState := huesdk.OnState{On: on}
-		_, err := client.UpdateLight(context.Background(), id, huesdk.LightUpdate{On: &onState})
+		update := huesdk.LightUpdate{On: &onState}
+		ownChanges.record(client, "light", id, update)
+		_, err := client.UpdateLight(context.Background(), id, update)
 		err, unconfirmed := splitUnreachable(err)
 		return lightToggledMsg{id: id, on: on, err: err, unconfirmed: unconfirmed}
 	}

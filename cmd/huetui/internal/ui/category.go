@@ -23,6 +23,7 @@ type groupToggledMsg struct {
 func toggleGroupCmd(client *huesdk.Client, id string, on bool) tea.Cmd {
 	return func() tea.Msg {
 		onState := huesdk.OnState{On: on}
+		ownChanges.record(client, "grouped_light", id, huesdk.LightUpdate{On: &onState})
 		_, err := client.UpdateGroupedLight(context.Background(), id, huesdk.GroupedLightUpdate{On: &onState})
 		err, unconfirmed := splitUnreachable(err)
 		return groupToggledMsg{id: id, on: on, err: err, unconfirmed: unconfirmed}
@@ -37,6 +38,7 @@ type sceneRecalledMsg struct {
 
 func recallSceneCmd(client *huesdk.Client, id string) tea.Cmd {
 	return func() tea.Msg {
+		ownChanges.record(client, "scene", id, huesdk.LightUpdate{})
 		_, err := client.RecallScene(context.Background(), id, huesdk.SceneRecall{Action: "active"})
 		err, unconfirmed := splitUnreachable(err)
 		return sceneRecalledMsg{id: id, err: err, unconfirmed: unconfirmed}

@@ -8,6 +8,8 @@ CLIP v2 resource types is a subcommand, organized noun-verb:
 
 📖 **Full documentation: [karoloslykos.github.io/huesdk/huectl](https://karoloslykos.github.io/huesdk/huectl/)**
 
+![huectl listing lights, turning one on and filtering JSON output with jq](../../website/assets/huectl.gif)
+
 ## Install
 
 ```sh
