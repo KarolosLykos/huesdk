@@ -83,6 +83,8 @@ huectl light update <id> --on
 huectl room list -o json | jq '.[].metadata.name'
 ```
 
+![huectl listing lights, turning one on and filtering JSON output with jq](website/assets/huectl.gif)
+
 ### huetui
 
 ```sh
@@ -91,6 +93,8 @@ huetui
 
 On first run it finds your bridge and asks you to press the link button.
 After that it goes straight to the dashboard.
+
+![huetui browsing lights, changing a color and activating a scene](website/assets/huetui.gif)
 
 ### huemcp
 
