@@ -209,12 +209,13 @@ func (p *activityPage) View() string {
 // which compared two full snapshots. An Event's ResourceEvent deltas
 // already *are* the diff, so there's nothing to compare: each present
 // field on a "light" delta directly produces the same wording diffLights
-// used to produce. A "zigbee_connectivity" delta is logged too, when a
+// used to produce, unless it's the echo of a change huetui itself just
+// made through client (see ownChangeLog). A "zigbee_connectivity" delta is logged too, when a
 // device becomes unreachable or reachable again (see
 // reachabilityLogEntry). Any other resource type (e.g. "grouped_light")
 // is skipped -- it's still kept in sync in d.snap (see dashboard.go's
 // applyEvent) for other UI reads, just not logged on its own.
-func logEntriesForEvent(snap snapshot, ev huesdk.Event) []logEntry {
+func logEntriesForEvent(client *huesdk.Client, snap snapshot, ev huesdk.Event) []logEntry {
 	now := time.Now()
 	var entries []logEntry
 	add := func(name, what string) {
@@ -235,6 +236,7 @@ func logEntriesForEvent(snap snapshot, ev huesdk.Event) []logEntry {
 		if err := res.Decode(&delta); err != nil {
 			continue
 		}
+		delta = ownChanges.strip(client, snap, res.ID, delta)
 
 		name := lightNameInSnapshot(snap, res.ID)
 		if delta.On != nil {

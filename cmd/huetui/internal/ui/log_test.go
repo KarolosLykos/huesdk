@@ -29,7 +29,7 @@ func TestLogEntriesForEvent(t *testing.T) {
 			ev := huesdk.Event{Data: []huesdk.ResourceEvent{
 				{ID: "l1", RType: "light", Raw: []byte(c.delta)},
 			}}
-			entries := logEntriesForEvent(snap, ev)
+			entries := logEntriesForEvent(nil, snap, ev)
 			if len(entries) != c.wantLen {
 				t.Errorf("logEntriesForEvent() = %d entries, want %d (%+v)", len(entries), c.wantLen, entries)
 			}
@@ -48,7 +48,7 @@ func TestLogEntriesForEvent_UsesLightNameFromSnapshot(t *testing.T) {
 		{ID: "l1", RType: "light", Raw: []byte(`{"on":{"on":true}}`)},
 	}}
 
-	entries := logEntriesForEvent(snap, ev)
+	entries := logEntriesForEvent(nil, snap, ev)
 	if len(entries) != 1 || entries[0].message != "Kitchen turned on externally" {
 		t.Errorf("entries = %+v, want a single \"Kitchen turned on externally\" entry", entries)
 	}
@@ -59,7 +59,7 @@ func TestLogEntriesForEvent_UnknownLightFallsBackToID(t *testing.T) {
 		{ID: "l-missing", RType: "light", Raw: []byte(`{"on":{"on":false}}`)},
 	}}
 
-	entries := logEntriesForEvent(snapshot{}, ev)
+	entries := logEntriesForEvent(nil, snapshot{}, ev)
 	if len(entries) != 1 || entries[0].message != "l-missing turned off externally" {
 		t.Errorf("entries = %+v, want the raw ID used as the name (not a panic)", entries)
 	}
@@ -70,7 +70,7 @@ func TestLogEntriesForEvent_NonLightResourcesSkipped(t *testing.T) {
 		{ID: "gl1", RType: "grouped_light", Raw: []byte(`{"on":{"on":true}}`)},
 	}}
 
-	entries := logEntriesForEvent(snapshot{}, ev)
+	entries := logEntriesForEvent(nil, snapshot{}, ev)
 	if len(entries) != 0 {
 		t.Errorf("entries = %+v, want none for a non-light resource", entries)
 	}
