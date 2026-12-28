@@ -10,6 +10,8 @@ allows it.
 
 📖 **Full documentation: [karoloslykos.github.io/huesdk/huetui](https://karoloslykos.github.io/huesdk/huetui/)**
 
+![huetui browsing lights, changing a color and activating a scene](../../website/assets/huetui.gif)
+
 ## Install
 
 ```sh
