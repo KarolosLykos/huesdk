@@ -229,9 +229,9 @@ func unavailableNote(snap snapshot, rtypes ...string) string {
 // -- membership: joining lights to the rooms/zones they belong to --
 //
 // A Light's Owner is the ResourceRef of the device it belongs to, which
-// is also what Room/Zone.Children lists (as RType "device") -- so a
-// light's room/zone membership is found via its owning device ID. The
-// same deviceRoom map serves the Devices tab directly, keyed by each
+// is also what Room.Children lists (as RType "device") -- so a light's
+// room is found via its owning device ID. Zones list their lights
+// themselves instead (see zoneLights). The same deviceRoom map serves the Devices tab directly, keyed by each
 // device's own ID.
 
 // deviceRoom maps a device ID to the room it belongs to (at most one,
@@ -242,20 +242,6 @@ func deviceRoom(rooms []huesdk.Room) map[string]string {
 		for _, child := range r.Children {
 			if child.RType == "device" {
 				m[child.RID] = r.ID
-			}
-		}
-	}
-	return m
-}
-
-// deviceZones maps a device ID to every zone it belongs to (zero or
-// more -- unlike rooms, zone membership is many-to-many).
-func deviceZones(zones []huesdk.Zone) map[string][]string {
-	m := make(map[string][]string)
-	for _, z := range zones {
-		for _, child := range z.Children {
-			if child.RType == "device" {
-				m[child.RID] = append(m[child.RID], z.ID)
 			}
 		}
 	}
@@ -274,12 +260,21 @@ func roomLights(lights []huesdk.Light, byDevice map[string]string) map[string][]
 	return out
 }
 
-// zoneLights groups lights by every zone they belong to, keyed by zone ID.
-func zoneLights(lights []huesdk.Light, byDevice map[string][]string) map[string][]huesdk.Light {
+// zoneLights groups lights by every zone they belong to (zero or more --
+// unlike rooms, zone membership is many-to-many), keyed by zone ID. The
+// bridge lists a zone's lights directly, but a device counts as all of
+// its lights too.
+func zoneLights(lights []huesdk.Light, zones []huesdk.Zone) map[string][]huesdk.Light {
 	out := make(map[string][]huesdk.Light)
-	for _, l := range lights {
-		for _, zoneID := range byDevice[l.Owner.RID] {
-			out[zoneID] = append(out[zoneID], l)
+	for _, z := range zones {
+		members := make(map[string]bool, len(z.Children))
+		for _, child := range z.Children {
+			members[child.RID] = true
+		}
+		for _, l := range lights {
+			if members[l.ID] || members[l.Owner.RID] {
+				out[z.ID] = append(out[z.ID], l)
+			}
 		}
 	}
 	return out
